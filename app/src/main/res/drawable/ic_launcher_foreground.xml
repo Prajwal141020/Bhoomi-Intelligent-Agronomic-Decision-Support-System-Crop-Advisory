@@ -1,0 +1,30 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Base soil / earth curved furrow -->
+    <path
+        android:fillColor="#81C784"
+        android:pathData="M34,74 C44,70 64,70 74,74 C70,78 38,78 34,74 Z" />
+    <path
+        android:fillColor="#A5D6A7"
+        android:pathData="M28,80 C42,76 66,76 80,80 C74,84 34,84 28,80 Z" />
+
+    <!-- Central stem and leaves (sprout) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M52,72 L52,48 C44,48 38,42 38,34 C46,34 52,40 52,46 L52,38 C46,38 42,32 42,26 C48,26 53,30 54,36 C55,30 60,26 66,26 C66,32 62,38 56,38 L56,46 C56,40 62,34 70,34 C70,42 64,48 56,48 L56,72 Z" />
+
+    <!-- Golden seed / agronomic decision node at the apex -->
+    <path
+        android:fillColor="#FFD54F"
+        android:pathData="M54,20 C50,23 50,27 54,30 C58,27 58,23 54,20 Z" />
+    <!-- Golden wheat grain accents on right -->
+    <path
+        android:fillColor="#FFE082"
+        android:pathData="M61,35 C64,33 69,35 69,38 C66,40 61,38 61,35 Z" />
+    <path
+        android:fillColor="#FFE082"
+        android:pathData="M63,45 C67,43 72,45 71,49 C67,50 63,48 63,45 Z" />
+</vector>

@@ -1,0 +1,6 @@
+{
+  "name": "Bhoomi",
+  "description": "Intelligent Agronomic Decision Support System & Crop Advisory",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
