@@ -129,7 +129,10 @@ fun BhoomiApp(viewModel: BhoomiViewModel) {
         }
     }
 
-    CompositionLocalProvider(LocalBhoomiStrings provides strings) {
+    CompositionLocalProvider(
+        LocalBhoomiStrings provides strings,
+        com.example.ui.localization.LocalAppLanguage provides currentLanguage
+    ) {
         val isAuthScreen = currentScreen == Screen.Login || currentScreen == Screen.Register
 
         if (isAuthScreen) {
@@ -336,71 +339,19 @@ fun BhoomiApp(viewModel: BhoomiViewModel) {
                         .padding(innerPadding)
                 ) {
                     when (currentScreen) {
-                        Screen.Dashboard -> DashboardScreen(
-                            viewModel = viewModel,
-                            onNavigate = { screen -> viewModel.navigateTo(screen) }
-                        )
-                        Screen.FarmerProfile -> FarmerProfileScreen(
-                            viewModel = viewModel,
-                            onNavigateBack = { viewModel.navigateBack() }
-                        )
-                        Screen.PlotProfile -> PlotProfileScreen(
-                            viewModel = viewModel,
-                            onNavigateBack = { viewModel.navigateBack() }
-                        )
-                        Screen.MarketAnalysis -> MarketAnalysisScreen(
-                            viewModel = viewModel,
-                            onNavigateBack = { viewModel.navigateBack() },
-                            onNavigateToSuitability = { viewModel.navigateTo(Screen.Suitability) }
-                        )
-                        Screen.Suitability -> SuitabilityScreen(
-                            viewModel = viewModel,
-                            onNavigateBack = { viewModel.navigateBack() },
-                            onSelectVariety = { variety -> viewModel.selectVarietyForCultivation(variety) }
-                        )
-                        Screen.CropSelection -> CropSelectionScreen(
-                            viewModel = viewModel,
-                            onNavigateBack = { viewModel.navigateBack() },
-                            onBlueprintGenerated = { viewModel.navigateTo(Screen.CultivationBlueprint) }
-                        )
-                        Screen.CultivationBlueprint -> CultivationBlueprintScreen(
-                            viewModel = viewModel,
-                            onNavigateBack = { viewModel.navigateBack() },
-                            onNavigateToNutrients = { viewModel.navigateTo(Screen.NutrientSchedule) },
-                            onNavigateToPathology = { viewModel.navigateTo(Screen.Pathology) }
-                        )
-                        Screen.NutrientSchedule -> NutrientScheduleScreen(
-                            viewModel = viewModel,
-                            onNavigateBack = { viewModel.navigateBack() }
-                        )
-                        Screen.Pathology -> PathologyScreen(
-                            viewModel = viewModel,
-                            onNavigateBack = { viewModel.navigateBack() }
-                        )
-                        Screen.Notifications -> NotificationsScreen(
-                            viewModel = viewModel,
-                            onNavigateBack = { viewModel.navigateBack() },
-                            onNavigateToRoute = { route ->
-                                when (route) {
-                                    "nutrient_schedule" -> viewModel.navigateTo(Screen.NutrientSchedule)
-                                    "pathology" -> viewModel.navigateTo(Screen.Pathology)
-                                    "market_analysis" -> viewModel.navigateTo(Screen.MarketAnalysis)
-                                    else -> viewModel.navigateTo(Screen.CultivationBlueprint)
-                                }
-                            }
-                        )
-                        Screen.Settings -> SettingsScreen(
-                            viewModel = viewModel,
-                            onNavigateBack = { viewModel.navigateBack() }
-                        )
-                        Screen.BharatVistaar -> BharatVistaarScreen(
-                            viewModel = viewModel,
-                            onNavigateBack = { viewModel.navigateBack() }
-                        )
-                        else -> DashboardScreen(
-                            viewModel = viewModel,
-                            onNavigate = { screen -> viewModel.navigateTo(screen) }
-                        )
+                        Screen.Dashboard -> DashboardScreen(viewModel = viewModel)
+                        Screen.FarmerProfile -> FarmerProfileScreen(viewModel = viewModel)
+                        Screen.PlotProfile -> PlotProfileScreen(viewModel = viewModel)
+                        Screen.MarketAnalysis -> MarketAnalysisScreen(viewModel = viewModel)
+                        Screen.Suitability -> SuitabilityScreen(viewModel = viewModel)
+                        Screen.CropSelection -> CropSelectionScreen(viewModel = viewModel)
+                        Screen.CultivationBlueprint -> CultivationBlueprintScreen(viewModel = viewModel)
+                        Screen.NutrientSchedule -> NutrientScheduleScreen(viewModel = viewModel)
+                        Screen.Pathology -> PathologyScreen(viewModel = viewModel)
+                        Screen.Notifications -> NotificationsScreen(viewModel = viewModel)
+                        Screen.Settings -> SettingsScreen(viewModel = viewModel)
+                        Screen.BharatVistaar -> BharatVistaarScreen(viewModel = viewModel)
+                        else -> DashboardScreen(viewModel = viewModel)
                     }
                 }
             }

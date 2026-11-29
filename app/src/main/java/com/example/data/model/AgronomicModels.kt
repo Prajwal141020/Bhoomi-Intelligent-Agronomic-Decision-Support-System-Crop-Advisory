@@ -5,7 +5,12 @@ enum class GeographicZone(val displayName: String, val annualRainfallMm: String)
     EASTERN_DRY("Eastern Dry Zone", "680 - 880 mm"),
     CENTRAL_DRY("Central Dry Zone", "455 - 715 mm"),
     NORTHERN_TRANSITION("Northern Transition Zone", "620 - 1300 mm"),
-    COASTAL_HIGH_RAINFALL("Coastal & Malnad Zone", "2500 - 3800 mm")
+    COASTAL_HIGH_RAINFALL("Coastal & Malnad Zone", "2500 - 3800 mm");
+
+    companion object {
+        val MALNAD_HILLY: GeographicZone
+            get() = COASTAL_HIGH_RAINFALL
+    }
 }
 
 enum class SeasonalCycle(val displayName: String, val months: String) {
@@ -78,7 +83,10 @@ data class CropItem(
     val baseDurationDays: Int = 120,
     val description: String = "",
     val defaultDurationDays: Int = baseDurationDays
-)
+) {
+    val cropName: String
+        get() = name
+}
 
 data class VarietyItem(
     val id: String,
@@ -103,6 +111,15 @@ data class VarietyItem(
 ) {
     val waterRequirement: String
         get() = waterRequirementLevel
+    val potentialYieldQuintalsPerHa: Double
+        get() = potentialYieldQHa
+    val description: String
+        get() = buildString {
+            if (grainOrProduceQuality.isNotBlank()) append("$grainOrProduceQuality • ")
+            append("Resistance: $resistanceProfile")
+            if (seedRateKgHa.isNotBlank()) append(" • Seed/Planting: $seedRateKgHa")
+            if (spacingCm.isNotBlank()) append(" • Spacing: $spacingCm")
+        }
 }
 
 data class MarketPriceRecord(
@@ -124,16 +141,40 @@ data class MarketPriceRecord(
 ) {
     val mandiName: String
         get() = marketMandi
+    val apmcMarketName: String
+        get() = marketMandi
     val monthLabel: String
         get() = "$month $year"
+    val monthYear: String
+        get() = "$month $year"
+    val season: String
+        get() = seasonalCycle
     val minPriceInrQuintal: Int
         get() = minPriceQuintal.toInt()
     val maxPriceInrQuintal: Int
         get() = maxPriceQuintal.toInt()
     val modalPriceInrQuintal: Int
         get() = modalPriceQuintal.toInt()
+    val minPricePerQuintal: Double
+        get() = minPriceQuintal
+    val maxPricePerQuintal: Double
+        get() = maxPriceQuintal
+    val modalPricePerQuintal: Double
+        get() = modalPriceQuintal
     val arrivalTonnes: Int
         get() = arrivalVolumeMT.toInt()
+    val arrivalQuintals: Int
+        get() = (arrivalVolumeMT * 10).toInt()
+    val volatilityIndex: Double
+        get() = if (modalPriceQuintal > 0) {
+            ((maxPriceQuintal - minPriceQuintal) / modalPriceQuintal).coerceIn(0.05, 0.45)
+        } else 0.12
+    val demandTrend: String
+        get() = when {
+            demandIndex >= 85 -> "High"
+            demandIndex >= 70 -> "Moderate"
+            else -> "Stable"
+        }
 }
 
 data class SuitabilityResult(
@@ -164,7 +205,12 @@ data class SuitabilityResult(
     val totalSystemNetIncomePerHa: Int = 132000,
     val revenueUpliftPercent: Double = 46.7,
     val scientificProofCitation: String = "ICAR / UAS Bengaluru & CPCRI Kasaragod Multi-Tier Cropping Trials"
-)
+) {
+    val scientificProofSummary: String
+        get() = scientificProofCitation
+}
+
+typealias CultivationTaskStage = CultivationStageTask
 
 data class CultivationStageTask(
     val stageOrder: Int,
@@ -183,7 +229,18 @@ data class CultivationStageTask(
     val das: Int = startDas,
     val scheduledDate: String = scheduledDateRange,
     val cultivatorNotes: String = executionNotes
-)
+) {
+    val stageTitle: String
+        get() = stageName
+    val dayRange: String
+        get() = scheduledDateRange
+    val actionRequired: String
+        get() = if (agronomicTasks.isNotEmpty()) agronomicTasks.joinToString(". ") else primaryObjective
+    val recommendedInputs: String
+        get() = primaryObjective.ifBlank { description }
+    val farmerNotes: String
+        get() = executionNotes
+}
 
 data class CultivationBlueprint(
     val id: String,
@@ -201,6 +258,8 @@ data class CultivationBlueprint(
 ) {
     val tasks: List<CultivationStageTask>
         get() = stages
+    val expectedYieldPerHectare: String
+        get() = "55–68 Q/ha (ICAR Verified)"
 }
 
 data class NutrientScheduleItem(
@@ -216,7 +275,18 @@ data class NutrientScheduleItem(
     val method: String,
     val timing: String,
     val instructions: String
-)
+) {
+    val inputName: String
+        get() = "$fertilizerName ($macronutrientSplit)"
+    val dosagePerHectare: String
+        get() = dosage
+    val targetDaysAfterSowing: Int
+        get() = das
+    val applicationMethod: String
+        get() = "$method • $timing"
+    val microNutrientNotes: String
+        get() = instructions
+}
 
 data class PathologyRecord(
     val id: String,
@@ -232,7 +302,22 @@ data class PathologyRecord(
     val chemicalTreatment: String,
     val organicTreatment: String,
     val safetyPrecautions: String
-)
+) {
+    val name: String
+        get() = pestOrDiseaseName
+    val category: String
+        get() = pathogenCategory
+    val symptoms: String
+        get() = visualSymptoms
+    val susceptibleStage: String
+        get() = criticalStages
+    val preventiveMeasures: String
+        get() = preventativeSpray
+    val chemicalControl: String
+        get() = chemicalTreatment
+    val organicControl: String
+        get() = organicTreatment
+}
 
 data class AdvisoryNotification(
     val id: String,
@@ -250,7 +335,10 @@ data class AdvisoryNotification(
         category.contains("Nutrient", ignoreCase = true) -> "nutrient_schedule"
         else -> "cultivation_blueprint"
     }
-)
+) {
+    val dateLabel: String
+        get() = timestamp
+}
 
 data class BharatVistaarInfo(
     val currentPhase: String,

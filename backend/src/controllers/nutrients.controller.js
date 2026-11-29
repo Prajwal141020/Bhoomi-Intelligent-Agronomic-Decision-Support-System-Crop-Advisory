@@ -11,11 +11,19 @@ const getNutrientSchedule = async (req, res, next) => {
       });
     }
 
-    const variety = VARIETIES.find(v => v.id === varietyId);
-    let schedules = NUTRIENT_SCHEDULES.filter(s => s.varietyId === varietyId);
+    const variety = VARIETIES.find(v => v.id === varietyId) ||
+      VARIETIES.find(v => varietyId.toLowerCase().includes(v.cropId.replace('crop-', '')));
+    let schedules = NUTRIENT_SCHEDULES.filter(s =>
+      s.varietyId === varietyId ||
+      s.cropId === varietyId ||
+      (variety && s.cropId === variety.cropId)
+    ).map(s => ({
+      ...s,
+      varietyId
+    }));
 
     if (type) {
-      schedules = schedules.filter(s => s.nutrientType.toLowerCase() === type.toLowerCase());
+      schedules = schedules.filter(s => (s.nutrientType || '').toLowerCase() === type.toLowerCase());
     }
 
     if (schedules.length === 0) {
@@ -24,6 +32,7 @@ const getNutrientSchedule = async (req, res, next) => {
         available: false,
         message: 'Verified advisory data is not available for this selection. Standard package of practice required.',
         varietyName: variety ? variety.varietyName : "Unknown Variety",
+        schedule: [],
         schedules: []
       });
     }
@@ -33,6 +42,8 @@ const getNutrientSchedule = async (req, res, next) => {
       available: true,
       varietyId,
       varietyName: variety ? variety.varietyName : "Paddy MTU-1010",
+      schedule: schedules,
+      schedules,
       chemicalSchedules: schedules.filter(s => s.nutrientType === 'Chemical'),
       organicSchedules: schedules.filter(s => s.nutrientType === 'Organic'),
       allSchedules: schedules

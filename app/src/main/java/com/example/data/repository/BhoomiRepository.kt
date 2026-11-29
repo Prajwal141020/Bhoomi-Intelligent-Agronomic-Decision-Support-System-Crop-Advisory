@@ -514,8 +514,18 @@ class BhoomiRepository(
             val cropsRes = NetworkClient.getService().getCrops()
             if (cropsRes.isSuccessful && cropsRes.body() != null && cropsRes.body()!!.crops.isNotEmpty()) {
                 val remoteCrops = cropsRes.body()!!.crops
+                val mergedCrops = remoteCrops.map { dto ->
+                    val seedCrop = AgronomicSeedData.crops.find { it.id == dto.id }
+                    CropItem(
+                        id = dto.id,
+                        name = dto.name.ifBlank { seedCrop?.name ?: "Crop" },
+                        scientificName = dto.scientificName.ifBlank { seedCrop?.scientificName ?: "" },
+                        category = dto.category.ifBlank { seedCrop?.category ?: "General" },
+                        defaultDurationDays = if (dto.defaultDurationDays > 0) dto.defaultDurationDays else (seedCrop?.defaultDurationDays ?: 120)
+                    )
+                }
                 cropDao.insertCrops(
-                    remoteCrops.map {
+                    mergedCrops.map {
                         CropEntity(
                             id = it.id,
                             name = it.name,
@@ -525,22 +535,34 @@ class BhoomiRepository(
                         )
                     }
                 )
-                cachedCrops = remoteCrops.map {
-                    CropItem(
-                        id = it.id,
-                        name = it.name,
-                        scientificName = it.scientificName,
-                        category = it.category,
-                        defaultDurationDays = it.defaultDurationDays
-                    )
-                }
+                cachedCrops = mergedCrops
             }
 
             val varRes = NetworkClient.getService().getVarieties(null)
             if (varRes.isSuccessful && varRes.body() != null && varRes.body()!!.varieties.isNotEmpty()) {
                 val remoteVars = varRes.body()!!.varieties
+                val mergedVars = remoteVars.map { dto ->
+                    val seedMatch = AgronomicSeedData.varieties.find { it.id == dto.id }
+                    VarietyItem(
+                        id = dto.id,
+                        cropId = dto.cropId,
+                        cropName = dto.cropName.ifBlank { seedMatch?.cropName ?: "Crop" },
+                        varietyName = dto.varietyName.ifBlank { seedMatch?.varietyName ?: "Variety" },
+                        breeder = dto.breeder.ifBlank { seedMatch?.breeder ?: "ICAR / SAU Certified" },
+                        durationDays = if (dto.durationDays > 0) dto.durationDays else (seedMatch?.durationDays ?: 120),
+                        potentialYieldQHa = if (dto.potentialYieldQHa > 0.0) dto.potentialYieldQHa else (seedMatch?.potentialYieldQHa ?: 25.0),
+                        seasonalSuitability = dto.seasonalSuitability.ifEmpty { seedMatch?.seasonalSuitability ?: listOf("Kharif (Monsoon)") },
+                        recommendedZones = dto.recommendedZones.ifEmpty { seedMatch?.recommendedZones ?: listOf("Southern Dry Zone") },
+                        soilAffinity = dto.soilAffinity.ifEmpty { seedMatch?.soilAffinity ?: listOf("Red Loamy") },
+                        waterRequirementLevel = dto.waterRequirement.ifBlank { seedMatch?.waterRequirementLevel ?: "MEDIUM" },
+                        resistanceProfile = dto.resistanceProfile.ifBlank { seedMatch?.resistanceProfile ?: "" },
+                        seedRateKgHa = seedMatch?.seedRateKgHa ?: "Recommended Package Rate",
+                        spacingCm = seedMatch?.spacingCm ?: "Standard Row Spacing",
+                        commercialViabilityScore = if (dto.commercialViabilityScore > 0) dto.commercialViabilityScore else (seedMatch?.commercialViabilityScore ?: 90)
+                    )
+                }
                 varietyDao.insertVarieties(
-                    remoteVars.map {
+                    mergedVars.map {
                         VarietyEntity(
                             id = it.id,
                             cropId = it.cropId,
@@ -552,32 +574,13 @@ class BhoomiRepository(
                             seasonalSuitability = it.seasonalSuitability.joinToString("|"),
                             recommendedZones = it.recommendedZones.joinToString("|"),
                             soilAffinity = it.soilAffinity.joinToString("|"),
-                            waterRequirement = it.waterRequirement,
+                            waterRequirement = it.waterRequirementLevel,
                             resistanceProfile = it.resistanceProfile,
                             commercialViabilityScore = it.commercialViabilityScore
                         )
                     }
                 )
-                cachedVarieties = remoteVars.map { dto ->
-                    val seedMatch = AgronomicSeedData.varieties.find { it.id == dto.id }
-                    VarietyItem(
-                        id = dto.id,
-                        cropId = dto.cropId,
-                        cropName = dto.cropName,
-                        varietyName = dto.varietyName,
-                        breeder = dto.breeder,
-                        durationDays = dto.durationDays,
-                        potentialYieldQHa = dto.potentialYieldQHa,
-                        seasonalSuitability = dto.seasonalSuitability,
-                        recommendedZones = dto.recommendedZones,
-                        soilAffinity = dto.soilAffinity,
-                        waterRequirementLevel = dto.waterRequirement,
-                        resistanceProfile = dto.resistanceProfile,
-                        seedRateKgHa = seedMatch?.seedRateKgHa ?: "Recommended Package Rate",
-                        spacingCm = seedMatch?.spacingCm ?: "Standard Row Spacing",
-                        commercialViabilityScore = dto.commercialViabilityScore
-                    )
-                }
+                cachedVarieties = mergedVars
             }
         } catch (_: Exception) {
             // Keep local Room crops & varieties

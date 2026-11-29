@@ -1,1311 +1,566 @@
 package com.example.ui.screens
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.ShowChart
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.example.data.model.VarietyItem
-import com.example.ui.components.SampleDataNotice
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.model.GeographicZone
+import com.example.data.model.SeasonalCycle
+import com.example.data.model.SoilType
+import com.example.data.model.SuitabilityResult
+import com.example.ui.components.BhoomiOutlinedTextField
+import com.example.ui.components.MetricChip
+import com.example.ui.components.StatusBadge
+import com.example.ui.localization.AgronomicContentLocalizer
+import com.example.ui.localization.LocalAppLanguage
 import com.example.ui.localization.LocalBhoomiStrings
-import com.example.ui.theme.BhoomiCardBg
-import com.example.ui.theme.BhoomiCardBorder
-import com.example.ui.theme.BhoomiGreenPrimary
+import com.example.ui.theme.*
 import com.example.ui.viewmodel.BhoomiViewModel
-import java.text.NumberFormat
-import java.util.Locale
-import kotlin.math.roundToInt
 
-private fun formatInr(amount: Number): String {
-    return try {
-        val formatter = NumberFormat.getNumberInstance(Locale("en", "IN"))
-        "₹${formatter.format(amount.toLong())}"
-    } catch (_: Exception) {
-        "₹${amount.toLong()}"
-    }
-}
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MarketAnalysisScreen(
-    viewModel: BhoomiViewModel,
-    onNavigateBack: () -> Unit,
-    onNavigateToSuitability: () -> Unit
+    viewModel: BhoomiViewModel
 ) {
-    BackHandler { onNavigateBack() }
+    val selectedCropId by viewModel.marketFilterCropId.collectAsStateWithLifecycle()
+    val selectedSeason by viewModel.marketFilterSeason.collectAsStateWithLifecycle()
+    val plots by viewModel.plots.collectAsStateWithLifecycle()
+    val farmer by viewModel.farmerProfile.collectAsStateWithLifecycle()
+    val usePerKg by viewModel.usePerKgPriceUnit.collectAsStateWithLifecycle()
 
     val strings = LocalBhoomiStrings.current
-    val allCrops = viewModel.getCrops()
-    val selectedCropId by viewModel.marketFilterCropId.collectAsState()
-    val selectedSeason by viewModel.marketFilterSeason.collectAsState()
-    val observations = viewModel.getMarketObservations()
+    val lang = LocalAppLanguage.current
+    val crops = remember { viewModel.getCrops() }
 
-    val categories = listOf(
-        "All",
-        "Plantation & Spices",
-        "Commercial & Fruit",
-        "Cereals & Millets",
-        "Pulses & Oilseeds"
-    )
-    var selectedCategory by remember { mutableStateOf("All") }
-    val filteredCrops = remember(allCrops, selectedCategory) {
-        if (selectedCategory == "All") allCrops
-        else allCrops.filter { it.category.equals(selectedCategory, ignoreCase = true) }
+    var cropSearchQuery by remember { mutableStateOf("") }
+    var sortByHighestPrice by remember { mutableStateOf(false) }
+
+    val plotCropIds = remember(plots) {
+        plots.mapNotNull { plot ->
+            plot.activeCropName?.let { viewModel.inferCropIdFromName(it) }
+        }.distinct().ifEmpty { listOf("crop-paddy", "crop-arecanut") }
     }
 
-    var inspectedBarIndex by remember(observations) { mutableIntStateOf(0) }
-    val seasons = listOf("All", "Kharif", "Rabi", "Perennial")
+    val filteredCrops = remember(crops, cropSearchQuery, lang) {
+        if (cropSearchQuery.isBlank()) {
+            crops
+        } else {
+            val q = cropSearchQuery.trim().lowercase()
+            crops.filter { c ->
+                c.cropName.lowercase().contains(q) ||
+                    AgronomicContentLocalizer.localizeCropName(c.cropName, lang).lowercase().contains(q)
+            }
+        }
+    }
+
+    val rawObservations = remember(selectedCropId, selectedSeason) {
+        viewModel.getMarketObservations()
+    }
+
+    val observations = remember(rawObservations, sortByHighestPrice, farmer.district) {
+        if (sortByHighestPrice) {
+            rawObservations.sortedByDescending { it.modalPricePerQuintal }
+        } else {
+            rawObservations.sortedByDescending {
+                it.apmcMarketName.contains(farmer.district, ignoreCase = true)
+            }
+        }
+    }
+
+    var selectedBarIndex by remember(observations) {
+        mutableIntStateOf(if (observations.isNotEmpty()) 0 else -1)
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFFBFDF8))
-            .padding(16.dp)
+            .background(Color(0xFFF7F9F7))
             .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .testTag("market_analysis_screen"),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onNavigateBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.back)
-                }
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = strings.marketIntelligenceTitle,
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = BhoomiGreenPrimary
-                    )
-                )
-            }
-
-            Surface(
-                color = Color(0xFFE8F5E9),
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier.clickable { onNavigateToSuitability() }
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        strings.suitability,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            color = BhoomiGreenPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = null,
-                        tint = BhoomiGreenPrimary,
-                        modifier = Modifier.size(12.dp)
-                    )
-                }
-            }
-        }
-
-        SampleDataNotice()
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // 1. Category Filter Row
-        Text(
-            text = strings.cropCategoryLabel,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF33691E)
-            )
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            categories.forEach { cat ->
-                val isSelected = cat == selectedCategory
-                FilterChip(
-                    selected = isSelected,
-                    onClick = {
-                        selectedCategory = cat
-                        val nextCrops = if (cat == "All") allCrops else allCrops.filter {
-                            it.category.equals(cat, ignoreCase = true)
-                        }
-                        if (nextCrops.isNotEmpty() && nextCrops.none { it.id == selectedCropId }) {
-                            viewModel.setMarketCropFilter(nextCrops.first().id)
-                        }
-                    },
-                    label = { Text(cat, fontSize = 11.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF1B5E20),
-                        selectedLabelColor = Color.White
-                    ),
-                    modifier = Modifier.testTag("market_cat_${cat.lowercase().replace(" ", "_")}")
-                )
-            }
-        }
-
-        // 2. Horizontally Scrollable Crop Selection Chips
-        Text(
-            text = "${strings.selectCommodity} (${filteredCrops.size})",
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            filteredCrops.forEach { crop ->
-                val isSelected = crop.id == selectedCropId
-                FilterChip(
-                    selected = isSelected,
-                    onClick = { viewModel.setMarketCropFilter(crop.id) },
-                    label = { Text(crop.name, fontSize = 11.5.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = BhoomiGreenPrimary,
-                        selectedLabelColor = Color.White
-                    ),
-                    modifier = Modifier.testTag("crop_chip_${crop.id}")
-                )
-            }
-        }
-
-        // 3. Season Filter Chips
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "${strings.seasonalCycle}:",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-            )
-            seasons.forEach { season ->
-                val isSelected = season == selectedSeason
-                FilterChip(
-                    selected = isSelected,
-                    onClick = { viewModel.setMarketSeasonFilter(season) },
-                    label = { Text(season, fontSize = 11.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF33691E),
-                        selectedLabelColor = Color.White
-                    )
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // 4. Four-KPI Summary Strip
-        if (observations.isNotEmpty()) {
-            val peakModal = observations.maxOf { it.modalPriceQuintal }
-            val avgModal = observations.map { it.modalPriceQuintal }.average()
-            val minLow = observations.minOf { it.minPriceQuintal }
-            val maxHigh = observations.maxOf { it.maxPriceQuintal }
-            val topArrivalObs = observations.maxByOrNull { it.arrivalVolumeMT } ?: observations.first()
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                MarketKpiBadge(
-                    title = strings.peakModalLabel,
-                    value = "${formatInr(peakModal)}/Q",
-                    subValue = "₹${String.format(Locale.US, "%.1f", peakModal / 100.0)}/kg",
-                    color = Color(0xFF1B5E20),
-                    modifier = Modifier.weight(1f)
-                )
-                MarketKpiBadge(
-                    title = strings.avgModalLabel,
-                    value = "${formatInr(avgModal)}/Q",
-                    subValue = "₹${String.format(Locale.US, "%.1f", avgModal / 100.0)}/kg",
-                    color = Color(0xFF0277BD),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                MarketKpiBadge(
-                    title = strings.priceSpreadLabel,
-                    value = "${formatInr(minLow)}–${formatInr(maxHigh)}",
-                    subValue = "Spread: ${formatInr(maxHigh - minLow)}/Q",
-                    color = Color(0xFFE65100),
-                    modifier = Modifier.weight(1f)
-                )
-                MarketKpiBadge(
-                    title = strings.topMandiArrivalLabel,
-                    value = "${topArrivalObs.arrivalVolumeMT.toInt()} MT",
-                    subValue = topArrivalObs.marketMandi.take(16),
-                    color = Color(0xFF4A148C),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // 5. Data-Rich Wholesale Price & Volatility Chart + Tap-to-Inspect Data Proof Card
+        // 1. Searchable Crop Selector + Pinned "My Plot Crops" Card
         Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, BhoomiCardBorder, RoundedCornerShape(12.dp)),
-            colors = CardDefaults.cardColors(containerColor = BhoomiCardBg),
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = BorderStroke(1.dp, Color(0xFFE2E8E2)),
+            modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
-                Row(
+                BhoomiOutlinedTextField(
+                    value = cropSearchQuery,
+                    onValueChange = { cropSearchQuery = it },
+                    label = strings.searchCropPlaceholder,
+                    leadingIcon = Icons.Default.Search,
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = strings.longitudinalModalPriceTrends,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                        )
-                        Text(
-                            text = strings.wholesaleModalPricePerQuintal,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = Color(0xFF666666),
-                                fontSize = 10.5.sp
-                            )
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Default.ShowChart,
-                        contentDescription = null,
-                        tint = BhoomiGreenPrimary
-                    )
-                }
+                    testTag = "market_crop_search_input"
+                )
 
-                // Chart Legend
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // My Plot Crops quick chips
                 Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    LegendDot(color = Color(0xFF2E7D32), label = "Modal ₹/Q")
-                    LegendDot(color = Color(0xFF90A4AE), label = "Min–Max Spread")
-                    LegendDot(color = Color(0xFFE65100), label = "Avg Modal Line")
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                if (observations.isNotEmpty()) {
-                    val maxPrice = (observations.maxOfOrNull { it.maxPriceQuintal } ?: 8000.0).coerceAtLeast(100.0)
-                    val avgModal = observations.map { it.modalPriceQuintal }.average()
-                    val safeInspectedIndex = inspectedBarIndex.coerceIn(0, observations.lastIndex)
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(155.dp)
-                            .padding(horizontal = 4.dp)
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val chartAreaHeight = size.height - 22.dp.toPx()
-                            val count = observations.size
-                            val barWidth = (size.width / (count * 2.2f)).coerceIn(20.dp.toPx(), 42.dp.toPx())
-                            val spacing = (size.width - (barWidth * count)) / (count + 1)
-
-                            // Horizontal grid lines (25%, 50%, 75%, 100%)
-                            listOf(0.25f, 0.5f, 0.75f, 1.0f).forEach { fraction ->
-                                val gy = chartAreaHeight * (1f - fraction * 0.85f)
-                                drawLine(
-                                    color = Color(0xFFE0E0E0),
-                                    start = Offset(0f, gy),
-                                    end = Offset(size.width, gy),
-                                    strokeWidth = 1.dp.toPx()
-                                )
-                            }
-
-                            observations.forEachIndexed { index, obs ->
-                                val x = spacing + index * (barWidth + spacing)
-                                val barHeight = ((obs.modalPriceQuintal / maxPrice) * (chartAreaHeight * 0.82f)).toFloat()
-                                val y = chartAreaHeight - barHeight
-
-                                val minHeight = ((obs.minPriceQuintal / maxPrice) * (chartAreaHeight * 0.82f)).toFloat()
-                                val maxHeight = ((obs.maxPriceQuintal / maxPrice) * (chartAreaHeight * 0.82f)).toFloat()
-                                val minY = chartAreaHeight - minHeight
-                                val maxY = chartAreaHeight - maxHeight
-
-                                // Min–Max Range Whisker Line + Caps
-                                drawLine(
-                                    color = Color(0xFF78909C),
-                                    start = Offset(x + barWidth / 2, minY),
-                                    end = Offset(x + barWidth / 2, maxY),
-                                    strokeWidth = 3.dp.toPx()
-                                )
-                                drawLine(
-                                    color = Color(0xFF546E7A),
-                                    start = Offset(x + barWidth * 0.2f, maxY),
-                                    end = Offset(x + barWidth * 0.8f, maxY),
-                                    strokeWidth = 2.dp.toPx()
-                                )
-                                drawLine(
-                                    color = Color(0xFF546E7A),
-                                    start = Offset(x + barWidth * 0.2f, minY),
-                                    end = Offset(x + barWidth * 0.8f, minY),
-                                    strokeWidth = 2.dp.toPx()
-                                )
-
-                                // Modal Price Bar
-                                val barColor = if (index == safeInspectedIndex) Color(0xFF1B5E20) else Color(0xFF43A047)
-                                drawRoundRect(
-                                    color = barColor,
-                                    topLeft = Offset(x, y),
-                                    size = Size(barWidth, barHeight),
-                                    cornerRadius = CornerRadius(6f, 6f)
-                                )
-                            }
-
-                            // Dashed Average Modal Reference Line
-                            val avgHeight = ((avgModal / maxPrice) * (chartAreaHeight * 0.82f)).toFloat()
-                            val avgY = chartAreaHeight - avgHeight
-                            drawLine(
-                                color = Color(0xFFE65100),
-                                start = Offset(0f, avgY),
-                                end = Offset(size.width, avgY),
-                                strokeWidth = 2.dp.toPx(),
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
-                            )
-                        }
-                    }
-
-                    // Interactive Bar Labels (Tap any column to inspect full data proof)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceAround
-                    ) {
-                        observations.forEachIndexed { index, obs ->
-                            val shortTag = obs.varietyName.substringBefore(" ").take(9)
-                            val shortMandi = obs.marketMandi.substringBefore(" ").take(7)
-                            val isInspected = index == safeInspectedIndex
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(if (isInspected) Color(0xFFE8F5E9) else Color.Transparent)
-                                    .clickable { inspectedBarIndex = index }
-                                    .padding(horizontal = 4.dp, vertical = 3.dp)
-                            ) {
-                                Text(
-                                    text = formatInr(obs.modalPriceQuintal),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 10.sp,
-                                        color = if (isInspected) Color(0xFF1B5E20) else Color(0xFF222222)
-                                    )
-                                )
-                                Text(
-                                    text = "$shortTag ($shortMandi)",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        color = BhoomiGreenPrimary,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 8.5.sp
-                                    ),
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = "${obs.month.take(3)} '${obs.year.toString().takeLast(2)}",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        color = Color(0xFF666666),
-                                        fontSize = 9.sp
-                                    )
-                                )
-                            }
-                        }
-                    }
-
-                    // Tap-to-Inspect Data Proof Card
-                    val inspected = observations[safeInspectedIndex]
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Surface(
-                        color = Color(0xFFF1F8E9),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, Color(0xFFC5E1A5), RoundedCornerShape(8.dp))
-                    ) {
-                        Column(modifier = Modifier.padding(10.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "${inspected.varietyName} • ${inspected.marketMandi}",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF1B5E20)
-                                    )
-                                )
-                                Text(
-                                    text = "${inspected.month} ${inspected.year}",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFF555555)
-                                    )
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Modal: ${formatInr(inspected.modalPriceQuintal)}/Q (₹${String.format(Locale.US, "%.2f", inspected.modalPriceQuintal / 100.0)}/kg) | Min–Max: ${formatInr(inspected.minPriceQuintal)} – ${formatInr(inspected.maxPriceQuintal)}/Q",
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = Color(0xFF222222)
-                                )
-                            )
-                            Text(
-                                text = "Mandi Arrival Volume: ${inspected.arrivalVolumeMT.toInt()} MT • Demand Index: ${inspected.demandIndex}/100 • Sample Benchmark Data",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 10.sp,
-                                    color = Color(0xFF555555)
-                                )
-                            )
-                        }
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(80.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = strings.verifiedRecommendationUnavailable,
-                            style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF777777))
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Market Observations Table / Cards
-        Text(
-            text = strings.wholesaleMandiArrivalsHeader,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-            modifier = Modifier.padding(vertical = 4.dp)
-        )
-
-        observations.forEach { record ->
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp)
-                    .border(1.dp, BhoomiCardBorder, RoundedCornerShape(10.dp)),
-                colors = CardDefaults.cardColors(containerColor = BhoomiCardBg),
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = record.varietyName,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF1B1B1B)
-                            )
-                        )
-                        Text(
-                            text = "Modal: ${formatInr(record.modalPriceQuintal)}/Q (₹${(record.modalPriceQuintal / 100.0).roundToInt()}/kg)",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = BhoomiGreenPrimary
-                            )
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "${record.marketMandi}, ${record.state} • ${record.seasonalCycle}",
-                            style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF666666), fontSize = 11.sp)
-                        )
-                        Text(
-                            text = "Range: ${formatInr(record.minPriceQuintal)} - ${formatInr(record.maxPriceQuintal)}",
-                            style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF555555), fontSize = 11.sp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "${strings.monthlyArrivalsLabel}: ${record.arrivalVolumeMT.toInt()} MT",
-                            style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF777777))
-                        )
-                        Surface(
-                            color = Color(0xFFFFF9C4),
-                            shape = RoundedCornerShape(4.dp)
-                        ) {
-                            Text(
-                                text = "${strings.demandIndexLabel}: ${record.demandIndex} / 100",
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFF57F17),
-                                    fontSize = 10.sp
-                                )
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MarketKpiBadge(
-    title: String,
-    value: String,
-    subValue: String,
-    color: Color,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        color = Color.White,
-        shape = RoundedCornerShape(10.dp),
-        modifier = modifier.border(1.dp, BhoomiCardBorder, RoundedCornerShape(10.dp))
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    color = Color(0xFF666666),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleSmall.copy(
-                    color = color,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp
-                )
-            )
-            Text(
-                text = subValue,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    color = Color(0xFF555555),
-                    fontSize = 9.5.sp
-                ),
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
-private fun LegendDot(color: Color, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .background(color, RoundedCornerShape(2.dp))
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 9.5.sp,
-                color = Color(0xFF555555)
-            )
-        )
-    }
-}
-
-@Composable
-fun SuitabilityScreen(
-    viewModel: BhoomiViewModel,
-    onNavigateBack: () -> Unit,
-    onSelectVariety: (VarietyItem) -> Unit
-) {
-    BackHandler { onNavigateBack() }
-
-    val strings = LocalBhoomiStrings.current
-    val plots by viewModel.plots.collectAsState()
-    val activePlotId by viewModel.activePlotId.collectAsState()
-    val zone by viewModel.selectedZone.collectAsState()
-    val season by viewModel.selectedSeason.collectAsState()
-    val scale by viewModel.selectedLandScale.collectAsState()
-    val soil by viewModel.selectedSoilType.collectAsState()
-    val waterAvailability by viewModel.selectedWaterAvailability.collectAsState()
-    val croppingMode by viewModel.selectedCroppingMode.collectAsState()
-    val allSuitabilityResults by viewModel.suitabilityResults.collectAsState()
-
-    val activePlot = plots.find { it.id == activePlotId } ?: plots.firstOrNull()
-    val plotAreaHa = (activePlot?.areaHectares ?: 1.0).coerceAtLeast(0.1)
-
-    val filteredResults = remember(allSuitabilityResults, croppingMode) {
-        when (croppingMode) {
-            "Multi-Tier Plantation" -> allSuitabilityResults.filter {
-                it.cropCategory.contains("Plantation", ignoreCase = true) ||
-                    it.intercropSystemName.contains("Multi-Tier", ignoreCase = true)
-            }
-            "Commercial & Fruit" -> allSuitabilityResults.filter {
-                it.cropCategory.contains("Commercial", ignoreCase = true)
-            }
-            "Cereals, Millets & Pulses" -> allSuitabilityResults.filter {
-                it.cropCategory.contains("Cereal", ignoreCase = true) ||
-                    it.cropCategory.contains("Pulse", ignoreCase = true)
-            }
-            else -> allSuitabilityResults
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFFFBFDF8))
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState())
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onNavigateBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.back)
-            }
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = strings.cropAndVarietySuitability,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = BhoomiGreenPrimary
-                )
-            )
-        }
-
-        SampleDataNotice()
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Active Cultivator Parameters summary card
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, Color(0xFFC8E6C9), RoundedCornerShape(12.dp)),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F8E9)),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .horizontalScroll(rememberScrollState())
                 ) {
                     Text(
-                        text = strings.cultivatorInputParameters,
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = BhoomiGreenPrimary
-                        )
+                        text = "${strings.myPlotCropsLabel}:",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = BhoomiGreenPrimary,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
                     )
-                    Text(
-                        text = strings.interactiveEvaluation,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            color = Color(0xFF1B5E20),
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // 1. Select Registered Plot Chips (auto-fills Soil, Irrigation, and Area)
-                if (plots.isNotEmpty()) {
-                    Text(
-                        text = strings.selectRegisteredPlot,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        plots.forEach { plot ->
-                            val isSelected = plot.id == activePlotId
+                    plotCropIds.forEach { plotCropId ->
+                        val cropObj = crops.find { it.id == plotCropId }
+                        if (cropObj != null) {
+                            val isSelected = selectedCropId == cropObj.id
                             FilterChip(
                                 selected = isSelected,
-                                onClick = {
-                                    viewModel.setActivePlot(plot.id)
-                                    val inferredWater = when {
-                                        plot.irrigationSource.contains("Drip", ignoreCase = true) ||
-                                            plot.irrigationSource.contains("Canal", ignoreCase = true) -> "HIGH"
-                                        plot.irrigationSource.contains("Rainfed", ignoreCase = true) -> "LOW"
-                                        else -> "MEDIUM"
-                                    }
-                                    viewModel.setParameters(
-                                        zone = zone,
-                                        season = season,
-                                        scale = scale,
-                                        soil = plot.soilType,
-                                        waterAvailability = inferredWater,
-                                        irrigationSource = plot.irrigationSource
-                                    )
-                                },
+                                onClick = { viewModel.setMarketCropFilter(cropObj.id) },
                                 label = {
                                     Text(
-                                        "${plot.plotName} (${plot.areaHectares} ha • ${plot.soilType})",
-                                        fontSize = 11.sp
+                                        text = "★ ${AgronomicContentLocalizer.localizeCropName(cropObj.cropName, lang)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = BhoomiGreenPrimary,
                                     selectedLabelColor = Color.White
-                                ),
-                                modifier = Modifier.testTag("suitability_plot_chip_${plot.id}")
+                                )
                             )
                         }
                     }
                 }
 
-                // 2. Interactive Season Selector Chips
-                Text(
-                    text = "${strings.seasonalCycle}:",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-                )
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // Horizontal Scrollable All-Crop Chips
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf(
-                        "Kharif (Monsoon)",
-                        "Rabi (Winter)",
-                        "Zaid (Summer)",
-                        "Perennial (Year-Round)"
-                    ).forEach { sOption ->
-                        val isSelected = season.contains(sOption.take(5), ignoreCase = true)
+                    FilterChip(
+                        selected = selectedCropId == null,
+                        onClick = { viewModel.setMarketCropFilter(null) },
+                        label = {
+                            Text(
+                                text = strings.allCommoditiesChip,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = BhoomiGreenPrimary,
+                            selectedLabelColor = Color.White
+                        )
+                    )
+                    filteredCrops.forEach { crop ->
                         FilterChip(
-                            selected = isSelected,
-                            onClick = { viewModel.setParameters(zone, sOption, scale, soil) },
-                            label = { Text(sOption.substringBefore(" "), fontSize = 11.sp) },
+                            selected = selectedCropId == crop.id,
+                            onClick = { viewModel.setMarketCropFilter(crop.id) },
+                            label = {
+                                Text(
+                                    text = AgronomicContentLocalizer.localizeCropName(crop.cropName, lang),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = BhoomiGreenPrimary,
                                 selectedLabelColor = Color.White
-                            )
+                            ),
+                            modifier = Modifier.testTag("market_crop_chip_${crop.id}")
                         )
                     }
                 }
 
-                // 3. Interactive Soil Type Chips
-                Text(
-                    text = strings.plotSoilProfile,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Compact Season Pills
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf(
-                        "Red Sandy Loam",
-                        "Lateritic Soil",
-                        "Forest Loam",
-                        "Black Cotton Soil",
-                        "Clay Loam",
-                        "Alluvial Loam"
-                    ).forEach { soilOption ->
-                        val isSelected = soil.equals(soilOption, ignoreCase = true)
+                    listOf("All", "Kharif", "Rabi", "Zaid").forEach { season ->
+                        val displaySeason = if (season == "All") {
+                            strings.allSeasonsPrefix
+                        } else {
+                            AgronomicContentLocalizer.localizeSeason(season, lang)
+                        }
                         FilterChip(
-                            selected = isSelected,
-                            onClick = { viewModel.setParameters(zone, season, scale, soilOption) },
-                            label = { Text(soilOption, fontSize = 11.sp) },
+                            selected = selectedSeason == season,
+                            onClick = { viewModel.setMarketSeasonFilter(season) },
+                            label = {
+                                Text(
+                                    text = displaySeason,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFF33691E),
+                                selectedContainerColor = BhoomiEarthBrown,
                                 selectedLabelColor = Color.White
-                            )
+                            ),
+                            modifier = Modifier.testTag("market_season_chip_$season")
                         )
                     }
-                }
-
-                // 4. Water Availability & Cropping System Mode Chips
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "${strings.waterAvailabilityLabel}:",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-                    )
-                    listOf("HIGH", "MEDIUM", "LOW").forEach { wLevel ->
-                        val isSelected = waterAvailability.equals(wLevel, ignoreCase = true)
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { viewModel.setWaterAvailability(wLevel) },
-                            label = { Text(wLevel, fontSize = 10.5.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFF0277BD),
-                                selectedLabelColor = Color.White
-                            )
-                        )
-                    }
-                }
-
-                Text(
-                    text = "${strings.croppingModeLabel}:",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    listOf(
-                        "All",
-                        "Multi-Tier Plantation",
-                        "Commercial & Fruit",
-                        "Cereals, Millets & Pulses"
-                    ).forEach { mode ->
-                        val isSelected = croppingMode == mode
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { viewModel.setCroppingMode(mode) },
-                            label = { Text(mode, fontSize = 10.5.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFF1B5E20),
-                                selectedLabelColor = Color.White
-                            )
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        "${strings.geographicZone}: $zone",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, color = Color(0xFF444444))
-                    )
-                    Text(
-                        "Plot: ${plotAreaHa} ha",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = BhoomiGreenPrimary
-                        )
-                    )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        // 2. Summary Metrics Row
+        if (observations.isNotEmpty()) {
+            val avgModal = observations.map { it.modalPricePerQuintal }.average()
+            val maxModal = observations.maxOf { it.modalPricePerQuintal }
+            val minModal = observations.minOf { it.modalPricePerQuintal }
+            val avgVolatility = observations.map { it.volatilityIndex }.average()
 
-        Text(
-            text = "${strings.recommendedVarietiesHeader} (${filteredResults.size})",
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            modifier = Modifier.padding(vertical = 4.dp)
-        )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                MetricChip(
+                    label = strings.avgModalMetricLabel,
+                    value = if (usePerKg) "₹${String.format("%.1f", avgModal / 100.0)}/kg" else "₹${avgModal.toInt()}/Q",
+                    modifier = Modifier.weight(1f)
+                )
+                MetricChip(
+                    label = strings.priceRangeMetricLabel,
+                    value = "₹${minModal.toInt()}–${maxModal.toInt()}",
+                    modifier = Modifier.weight(1f)
+                )
+                MetricChip(
+                    label = strings.volatilityIdxMetricLabel,
+                    value = String.format("%.2f", avgVolatility),
+                    modifier = Modifier.weight(1f),
+                    accentColor = if (avgVolatility < 0.15) BhoomiSuccessGreen else BhoomiWarningAmber
+                )
+            }
+        }
 
-        filteredResults.forEach { result ->
-            val variety = result.variety
-            var proofExpanded by remember(variety.id) { mutableStateOf(false) }
-
-            val soloNetPlot = (result.soloNetIncomePerHa * plotAreaHa).roundToInt()
-            val totalNetPlot = (result.totalSystemNetIncomePerHa * plotAreaHa).roundToInt()
-            val bonusNetPlot = (result.intercropNetBonusPerHa * plotAreaHa).roundToInt()
+        // 3. Interactive Horizontally Scrollable Price & Spread Bar Chart (Never Clips!)
+        if (observations.isNotEmpty()) {
+            val chartItems = observations.take(8)
+            val maxPrice = (chartItems.maxOfOrNull { it.maxPricePerQuintal } ?: 3000.0).coerceAtLeast(1.0)
+            val safeSelectedIdx = selectedBarIndex.coerceIn(0, chartItems.lastIndex)
+            val selectedObs = chartItems.getOrNull(safeSelectedIdx)
 
             Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp)
-                    .border(1.dp, BhoomiCardBorder, RoundedCornerShape(12.dp)),
-                colors = CardDefaults.cardColors(containerColor = BhoomiCardBg),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, Color(0xFFE2E8E2)),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    // Header: Variety + Crop + Total 100-Pt Suitability Score Badge
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = strings.wholesaleModalChartTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = BhoomiTextPrimary
+                    )
+                    Text(
+                        text = strings.wholesaleModalChartSub,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = BhoomiTextSecondary
+                    )
+
+                    // Highlighted Selected Bar Header directly above the chart
+                    if (selectedObs != null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        val perKg = selectedObs.modalPricePerQuintal / 100.0
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = BhoomiGreenSurface,
+                            border = BorderStroke(1.dp, BhoomiGreenPrimary.copy(alpha = 0.25f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${AgronomicContentLocalizer.localizeCropName(selectedObs.cropName, lang)} • ${selectedObs.varietyName}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = BhoomiGreenPrimary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "${selectedObs.apmcMarketName} • ${selectedObs.monthYear} • ${strings.minMaxSpreadPrefix}: ₹${selectedObs.minPricePerQuintal.toInt()}–₹${selectedObs.maxPricePerQuintal.toInt()}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = BhoomiTextSecondary
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        text = "₹${selectedObs.modalPricePerQuintal.toInt()}/Q",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = BhoomiGreenPrimary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "₹${String.format("%.1f", perKg)}/kg",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = BhoomiEarthDark,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Horizontally Scrollable Bar Chart Container (92.dp fixed column width prevents clipping)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(bottom = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        chartItems.forEachIndexed { idx, obs ->
+                            val isSelected = idx == safeSelectedIdx
+                            val ratio = (obs.modalPricePerQuintal / maxPrice).toFloat().coerceIn(0.22f, 1f)
+                            val shortMandi = obs.apmcMarketName
+                                .substringBefore(" ")
+                                .replace("APMC", "")
+                                .trim()
+                            val shortVar = obs.varietyName.take(9)
+
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Bottom,
+                                modifier = Modifier
+                                    .width(92.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (isSelected) BhoomiGreenSurface else Color.Transparent)
+                                    .clickable { selectedBarIndex = idx }
+                                    .padding(vertical = 8.dp, horizontal = 6.dp)
+                            ) {
+                                Text(
+                                    text = "₹${obs.modalPricePerQuintal.toInt()}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSelected) BhoomiGreenPrimary else BhoomiTextPrimary,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Text(
+                                    text = "₹${String.format("%.0f", obs.modalPricePerQuintal / 100.0)}/kg",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = BhoomiTextSecondary,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .width(34.dp)
+                                        .height((110 * ratio).dp)
+                                        .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                                        .background(
+                                            if (isSelected) BhoomiGoldAccent else BhoomiGreenPrimary
+                                        )
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = shortVar,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = BhoomiTextPrimary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    text = "$shortMandi • ${obs.monthYear.take(3)} '${obs.monthYear.takeLast(2)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = BhoomiTextSecondary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. Sort Toggle + Regional APMC Benchmark Cards
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = strings.apmcBenchmarkHeader,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = BhoomiTextPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(
+                    selected = !sortByHighestPrice,
+                    onClick = { sortByHighestPrice = false },
+                    label = {
+                        Text(
+                            text = strings.sortByNearestMarket,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = BhoomiGreenPrimary,
+                        selectedLabelColor = Color.White
+                    )
+                )
+                FilterChip(
+                    selected = sortByHighestPrice,
+                    onClick = { sortByHighestPrice = true },
+                    label = {
+                        Text(
+                            text = strings.sortByHighestPrice,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = BhoomiGreenPrimary,
+                        selectedLabelColor = Color.White
+                    )
+                )
+            }
+        }
+
+        observations.forEach { obs ->
+            val localizedCrop = AgronomicContentLocalizer.localizeCropName(obs.cropName, lang)
+            val localizedSeason = AgronomicContentLocalizer.localizeSeason(obs.season, lang)
+            val perKg = obs.modalPricePerQuintal / 100.0
+
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, Color(0xFFE2E8E2)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "$localizedCrop • ${obs.varietyName}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = BhoomiTextPrimary
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "${obs.apmcMarketName} • $localizedSeason • ${obs.monthYear}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = BhoomiTextSecondary
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = if (usePerKg) "₹${String.format("%.1f", perKg)}/kg" else "₹${obs.modalPricePerQuintal.toInt()}/Q",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = BhoomiGreenPrimary
+                            )
+                            Text(
+                                text = if (usePerKg) "₹${obs.modalPricePerQuintal.toInt()}/Q" else "₹${String.format("%.1f", perKg)}/kg",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BhoomiEarthDark,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    HorizontalDivider(color = Color(0xFFEDF2ED))
+                    Spacer(modifier = Modifier.height(8.dp))
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Surface(
-                                color = Color(0xFFE8F5E9),
-                                shape = RoundedCornerShape(4.dp)
-                            ) {
-                                Text(
-                                    text = result.cropCategory,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 9.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = BhoomiGreenPrimary
-                                    )
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = variety.varietyName,
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF1B1B1B)
-                                )
-                            )
-                            Text(
-                                text = "${variety.cropName} • ${variety.breeder}",
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    color = Color(0xFF666666),
-                                    fontSize = 11.sp
-                                )
-                            )
-                        }
-
-                        Surface(
-                            color = if (result.suitabilityPercentage >= 80) Color(0xFFE8F5E9) else Color(0xFFFFF8E1),
-                            shape = RoundedCornerShape(8.dp)
+                        Text(
+                            text = "${strings.minMaxSpreadPrefix}: ₹${obs.minPricePerQuintal.toInt()} – ₹${obs.maxPricePerQuintal.toInt()}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = BhoomiTextSecondary
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            ) {
-                                Text(
-                                    text = "${result.suitabilityPercentage}%",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (result.suitabilityPercentage >= 80) BhoomiGreenPrimary else Color(0xFFF57F17)
-                                    )
-                                )
-                                Text(
-                                    text = result.suitabilityTier,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFF444444)
-                                    )
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // 4-Pillar Suitability Score Breakdown (out of 25 each)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        PillarScoreMiniBar("Land/Soil", result.landSoilScore, Color(0xFF2E7D32), Modifier.weight(1f))
-                        PillarScoreMiniBar("Water", result.waterScore, Color(0xFF0277BD), Modifier.weight(1f))
-                        PillarScoreMiniBar("Weather", result.weatherScore, Color(0xFFEF6C00), Modifier.weight(1f))
-                        PillarScoreMiniBar("Market/LER", result.marketScore, Color(0xFF6A1B9A), Modifier.weight(1f))
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = "Solo Yield: ${variety.potentialYieldQHa} Q/ha • ${variety.durationDays} Days • Spacing: ${variety.spacingCm}",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFF333333),
-                            fontSize = 11.sp
-                        )
-                    )
-                    Text(
-                        text = "Irrigation (${result.waterRequirementMm} mm): ${result.recommendedIrrigationMethod}",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = Color(0xFF01579B),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // Multi-Tier / Row Intercropping System & Visual Income Comparison Card
-                    Surface(
-                        color = Color(0xFFF1F8E9),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, Color(0xFFC5E1A5), RoundedCornerShape(10.dp))
-                    ) {
-                        Column(modifier = Modifier.padding(10.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = result.intercropSystemName,
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF1B5E20)
-                                    ),
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Surface(
-                                    color = Color(0xFF1B5E20),
-                                    shape = RoundedCornerShape(6.dp)
-                                ) {
-                                    Text(
-                                        text = "LER ${String.format(Locale.US, "%.2f", result.landEquivalentRatio)}",
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            color = Color.White,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 9.5.sp
-                                        )
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(6.dp))
-
-                            // Visual Bar Comparison: Solo Monocrop Net Profit vs With Intercrop System Net Profit
-                            val maxNet = maxOf(result.totalSystemNetIncomePerHa, result.soloNetIncomePerHa, 1).toFloat()
-                            val soloFraction = (result.soloNetIncomePerHa / maxNet).coerceIn(0.15f, 1f)
-
                             Text(
-                                text = "${strings.soloMonocropNetLabel}: ${formatInr(result.soloNetIncomePerHa)}/ha (${formatInr(soloNetPlot)} for ${plotAreaHa} ha)",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = Color(0xFF455A64),
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 10.5.sp
-                                )
+                                text = "${strings.arrivalsPrefix}: ${obs.arrivalQuintals} Q",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BhoomiTextSecondary
                             )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(soloFraction)
-                                    .height(10.dp)
-                                    .padding(vertical = 1.dp)
-                                    .background(Color(0xFF78909C), RoundedCornerShape(4.dp))
-                            )
-
-                            Spacer(modifier = Modifier.height(4.dp))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "${strings.intercropSystemNetLabel}: ${formatInr(result.totalSystemNetIncomePerHa)}/ha",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        color = Color(0xFF1B5E20),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 10.5.sp
-                                    )
-                                )
-                                Text(
-                                    text = "+${formatInr(result.intercropNetBonusPerHa)}/ha (+${String.format(Locale.US, "%.1f", result.revenueUpliftPercent)}%)",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        color = Color(0xFF2E7D32),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 10.5.sp
-                                    )
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(12.dp)
-                                    .padding(vertical = 1.dp)
-                                    .background(Color(0xFF2E7D32), RoundedCornerShape(4.dp))
-                            )
-                            Text(
-                                text = "Your Plot (${plotAreaHa} ha) Projected Net Income: ${formatInr(totalNetPlot)} (Includes +${formatInr(bonusNetPlot)} Intercrop Bonus)",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = Color(0xFF1B5E20),
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 10.sp
-                                )
-                            )
-
-                            Spacer(modifier = Modifier.height(6.dp))
-
-                            // Expandable Agronomic & Economic Proof Drawer Toggle
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { proofExpanded = !proofExpanded }
-                                    .padding(vertical = 2.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        Icons.Default.Verified,
-                                        contentDescription = null,
-                                        tint = Color(0xFF0277BD),
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = strings.viewAgronomicProofBtn,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            color = Color(0xFF0277BD),
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    )
+                            StatusBadge(
+                                text = obs.demandTrend,
+                                backgroundColor = when (obs.demandTrend) {
+                                    "High" -> BhoomiSuccessGreen.copy(alpha = 0.15f)
+                                    "Moderate" -> BhoomiWarningAmber.copy(alpha = 0.2f)
+                                    else -> BhoomiTextSecondary.copy(alpha = 0.15f)
+                                },
+                                contentColor = when (obs.demandTrend) {
+                                    "High" -> BhoomiSuccessGreen
+                                    "Moderate" -> BhoomiEarthDark
+                                    else -> BhoomiTextSecondary
                                 }
-                                Icon(
-                                    imageVector = if (proofExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                    contentDescription = null,
-                                    tint = Color(0xFF0277BD),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-
-                            if (proofExpanded) {
-                                Divider(color = Color(0xFFC5E1A5), modifier = Modifier.padding(vertical = 4.dp))
-                                Text(
-                                    text = "Companion Tiers / Rows:",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-                                )
-                                result.companionCropsList.forEach { comp ->
-                                    Text(
-                                        text = "• $comp",
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            fontSize = 10.5.sp,
-                                            color = Color(0xFF222222)
-                                        )
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Per-Hectare Economic Proof: Solo Gross ${formatInr(result.soloGrossPerHa)} - Cultivation Cost ${formatInr(result.soloCostPerHa)} = Solo Net ${formatInr(result.soloNetIncomePerHa)}/ha + Companion Net Bonus ${formatInr(result.intercropNetBonusPerHa)}/ha = ${formatInr(result.totalSystemNetIncomePerHa)}/ha.",
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = Color(0xFF1B5E20)
-                                    )
-                                )
-                                Spacer(modifier = Modifier.height(3.dp))
-                                Text(
-                                    text = "Weather & Canopy Microclimate: ${result.weatherWindowProof}",
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontSize = 10.sp,
-                                        color = Color(0xFF444444)
-                                    )
-                                )
-                                Spacer(modifier = Modifier.height(3.dp))
-                                Text(
-                                    text = "Scientific Citation: ${result.scientificProofCitation}",
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontSize = 10.sp,
-                                        color = Color(0xFF01579B),
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                )
-                            }
+                            )
                         }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Button(
-                        onClick = { onSelectVariety(variety) },
-                        colors = ButtonDefaults.buttonColors(containerColor = BhoomiGreenPrimary),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(40.dp)
-                            .testTag("select_variety_${variety.id}")
-                    ) {
-                        Text(strings.selectForCultivationBlueprint, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(14.dp))
                     }
                 }
             }
@@ -1313,13 +568,667 @@ fun SuitabilityScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PillarScoreMiniBar(
+fun SuitabilityScreen(
+    viewModel: BhoomiViewModel
+) {
+    val selectedZone by viewModel.selectedZone.collectAsStateWithLifecycle()
+    val selectedSeason by viewModel.selectedSeason.collectAsStateWithLifecycle()
+    val selectedScale by viewModel.selectedLandScale.collectAsStateWithLifecycle()
+    val selectedSoil by viewModel.selectedSoilType.collectAsStateWithLifecycle()
+    val selectedWater by viewModel.selectedWaterAvailability.collectAsStateWithLifecycle()
+    val selectedIrrigation by viewModel.selectedIrrigationSource.collectAsStateWithLifecycle()
+    val selectedMode by viewModel.selectedCroppingMode.collectAsStateWithLifecycle()
+    val results by viewModel.suitabilityResults.collectAsStateWithLifecycle()
+    val plots by viewModel.plots.collectAsStateWithLifecycle()
+    val activePlotId by viewModel.activePlotId.collectAsStateWithLifecycle()
+    val useAcres by viewModel.useAcresUnit.collectAsStateWithLifecycle()
+
+    val strings = LocalBhoomiStrings.current
+    val lang = LocalAppLanguage.current
+
+    var selectedCategory by remember { mutableStateOf("All") }
+    var filtersExpanded by remember { mutableStateOf(false) }
+
+    val categories = remember {
+        listOf(
+            "All",
+            "Plantation",
+            "Spices",
+            "Horticulture",
+            "Commercial",
+            "Cereals & Millets",
+            "Pulses & Oilseeds"
+        )
+    }
+
+    val filteredResults = remember(results, selectedCategory) {
+        if (selectedCategory == "All") {
+            results
+        } else {
+            results.filter { it.cropCategory.equals(selectedCategory, ignoreCase = true) }
+        }
+    }
+
+    val activePlot = plots.find { it.id == activePlotId } ?: plots.firstOrNull()
+    val localizedSoilSummary = AgronomicContentLocalizer.localizeSoil(selectedSoil, lang)
+    val localizedSeasonSummary = AgronomicContentLocalizer.localizeSeason(selectedSeason.substringBefore(" "), lang)
+    val localizedWaterSummary = AgronomicContentLocalizer.localizeWaterLevel(selectedWater, lang)
+
+    // Single top-level LazyColumn with stable keys and zero nested vertical scroll containers (Fixes P0 Scroll Crash)
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF7F9F7))
+            .testTag("suitability_screen"),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // 1. Active Plot Selector + Compact Collapsible Plot Filter Summary Card
+        item(key = "suitability_filter_header") {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, Color(0xFFE2E8E2)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    // Quick Registered Plot Chips
+                    if (plots.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            plots.forEach { plot ->
+                                val isSelected = plot.id == activePlotId
+                                val normalizedName = AgronomicContentLocalizer.normalizePlotName(plot.plotName)
+                                val formattedArea = AgronomicContentLocalizer.formatArea(plot.areaHectares, useAcres, lang)
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = { viewModel.setActivePlot(plot.id) },
+                                    label = {
+                                        Text(
+                                            text = "$normalizedName ($formattedArea)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Landscape,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = BhoomiGreenPrimary,
+                                        selectedLabelColor = Color.White,
+                                        selectedLeadingIconColor = Color.White
+                                    ),
+                                    modifier = Modifier.testTag("suitability_plot_chip_${plot.id}")
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+
+                    // Collapsed 1-line Summary Bar ("Plot Filters (Red Sandy Loam • Kharif • Medium Water) — Edit")
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = BhoomiGreenSurface,
+                        border = BorderStroke(1.dp, BhoomiGreenPrimary.copy(alpha = 0.22f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { filtersExpanded = !filtersExpanded }
+                            .testTag("toggle_suitability_filters_btn")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${strings.plotFiltersCollapsedPrefix}: $localizedSoilSummary • $localizedSeasonSummary • $localizedWaterSummary",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = BhoomiGreenPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "$selectedZone • ${
+                                        AgronomicContentLocalizer.normalizePlotName(activePlot?.plotName ?: "Plot")
+                                    }",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = BhoomiTextSecondary
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = if (filtersExpanded) strings.collapseDetailsLabel else strings.editFiltersBtn,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = BhoomiGreenPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Icon(
+                                    imageVector = if (filtersExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    contentDescription = null,
+                                    tint = BhoomiGreenPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Expandable Detailed Filter Controls
+                    AnimatedVisibility(visible = filtersExpanded) {
+                        Column(modifier = Modifier.padding(top = 12.dp)) {
+                            Text(
+                                text = strings.agroClimaticZoneLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BhoomiTextSecondary
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                GeographicZone.entries.forEach { z ->
+                                    FilterChip(
+                                        selected = selectedZone == z.displayName,
+                                        onClick = {
+                                            viewModel.setParameters(
+                                                z.displayName,
+                                                selectedSeason,
+                                                selectedScale,
+                                                selectedSoil,
+                                                selectedWater,
+                                                selectedIrrigation
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = z.displayName,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = BhoomiGreenPrimary,
+                                            selectedLabelColor = Color.White
+                                        )
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = strings.seasonalCycleLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BhoomiTextSecondary
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                SeasonalCycle.entries.forEach { s ->
+                                    FilterChip(
+                                        selected = selectedSeason == s.displayName,
+                                        onClick = {
+                                            viewModel.setParameters(
+                                                selectedZone,
+                                                s.displayName,
+                                                selectedScale,
+                                                selectedSoil,
+                                                selectedWater,
+                                                selectedIrrigation
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = AgronomicContentLocalizer.localizeSeason(
+                                                    s.displayName.substringBefore(" "),
+                                                    lang
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = BhoomiGreenPrimary,
+                                            selectedLabelColor = Color.White
+                                        )
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = strings.soilProfileLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BhoomiTextSecondary
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                SoilType.entries.forEach { soil ->
+                                    FilterChip(
+                                        selected = selectedSoil == soil.displayName,
+                                        onClick = {
+                                            viewModel.setParameters(
+                                                selectedZone,
+                                                selectedSeason,
+                                                selectedScale,
+                                                soil.displayName,
+                                                selectedWater,
+                                                selectedIrrigation
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = AgronomicContentLocalizer.localizeSoil(soil.displayName, lang),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = BhoomiGreenPrimary,
+                                            selectedLabelColor = Color.White
+                                        )
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = strings.waterIrrigationBudgetLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BhoomiTextSecondary
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf("LOW", "MEDIUM", "HIGH").forEach { code ->
+                                    FilterChip(
+                                        selected = selectedWater.equals(code, ignoreCase = true),
+                                        onClick = { viewModel.setWaterAvailability(code) },
+                                        label = {
+                                            Text(
+                                                text = AgronomicContentLocalizer.localizeWaterLevel(code, lang),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = BhoomiEarthBrown,
+                                            selectedLabelColor = Color.White
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Category Filter Row
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        categories.forEach { cat ->
+                            FilterChip(
+                                selected = selectedCategory == cat,
+                                onClick = { selectedCategory = cat },
+                                label = {
+                                    Text(
+                                        text = cat,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = BhoomiGreenPrimary,
+                                    selectedLabelColor = Color.White
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Top Recommended Varieties Count Header (Visible immediately above the fold)
+        item(key = "suitability_results_header") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${strings.recommendedVarietiesHeader} (${filteredResults.size})",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = BhoomiTextPrimary
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("All", "Multi-Tier Intercrop", "Monocrop").forEach { mode ->
+                        val isModeSelected = selectedMode == mode
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isModeSelected) BhoomiGreenPrimary else Color.White,
+                            border = BorderStroke(1.dp, if (isModeSelected) BhoomiGreenPrimary else Color(0xFFE2E8E2)),
+                            modifier = Modifier.clickable { viewModel.setCroppingMode(mode) }
+                        ) {
+                            Text(
+                                text = if (mode == "Multi-Tier Intercrop") "Intercrop" else mode,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isModeSelected) Color.White else BhoomiTextSecondary,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Lazy-loaded Variety Cards with Stable Unique Keys
+        itemsIndexed(
+            items = filteredResults,
+            key = { index, item -> "${item.variety.id}_$index" }
+        ) { _, item ->
+            SuitabilityVarietyCard(
+                item = item,
+                selectedMode = selectedMode,
+                onSelectVariety = { viewModel.selectVarietyForCultivation(item.variety) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SuitabilityVarietyCard(
+    item: SuitabilityResult,
+    selectedMode: String,
+    onSelectVariety: () -> Unit
+) {
+    val strings = LocalBhoomiStrings.current
+    val lang = LocalAppLanguage.current
+    var showFullDetails by remember(item.variety.id) { mutableStateOf(false) }
+
+    val badgeColor = when (item.suitabilityTier) {
+        "Highly Suitable" -> BhoomiSuccessGreen
+        "Moderately Suitable" -> BhoomiWarningAmber
+        else -> BhoomiErrorRed
+    }
+    val localizedTier = when (item.suitabilityTier) {
+        "Highly Suitable" -> strings.highlySuitableTier
+        "Moderately Suitable" -> strings.moderatelySuitableTier
+        else -> strings.marginalTier
+    }
+    val localizedCropName = AgronomicContentLocalizer.localizeCropName(item.variety.cropName, lang)
+
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, Color(0xFFE2E8E2)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("suitability_card_${item.variety.id}")
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            // Card Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        StatusBadge(
+                            text = item.cropCategory,
+                            backgroundColor = BhoomiGreenSurface,
+                            contentColor = BhoomiGreenPrimary
+                        )
+                        StatusBadge(
+                            text = "LER ${String.format("%.2f", item.landEquivalentRatio)}",
+                            backgroundColor = Color(0xFFFFF8E1),
+                            contentColor = BhoomiEarthDark
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "$localizedCropName • ${item.variety.varietyName}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = BhoomiTextPrimary
+                    )
+                    Text(
+                        text = "${item.variety.durationDays} ${strings.daysSuffix} • ${item.variety.potentialYieldQuintalsPerHa} Q/ha • ${item.waterRequirementMm} mm",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = BhoomiTextSecondary
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                StatusBadge(
+                    text = "${item.suitabilityPercentage}% • $localizedTier",
+                    backgroundColor = badgeColor.copy(alpha = 0.14f),
+                    contentColor = if (item.suitabilityTier == "Moderately Suitable") BhoomiEarthDark else badgeColor
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // 4-Factor Suitability Breakdown Bars (Land, Water, Weather, Market)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                ScoreMiniBar(
+                    label = strings.landSoilScoreLabel,
+                    score = item.landSoilScore,
+                    modifier = Modifier.weight(1f)
+                )
+                ScoreMiniBar(
+                    label = strings.waterIrrigationScoreLabel,
+                    score = item.waterScore,
+                    modifier = Modifier.weight(1f)
+                )
+                ScoreMiniBar(
+                    label = strings.weatherWindowScoreLabel,
+                    score = item.weatherScore,
+                    modifier = Modifier.weight(1f)
+                )
+                ScoreMiniBar(
+                    label = strings.marketSynergyScoreLabel,
+                    score = item.marketScore,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Compact Revenue Comparison Box (Monocrop vs Multi-Crop Intercrop)
+            if (selectedMode != "Monocrop") {
+                val baseIncome = item.soloNetIncomePerHa.coerceAtLeast(1)
+                val intercropIncome = item.totalSystemNetIncomePerHa.coerceAtLeast(baseIncome)
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = BhoomiGreenSurface,
+                    border = BorderStroke(1.dp, BhoomiGreenPrimary.copy(alpha = 0.22f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = item.intercropSystemName,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = BhoomiGreenPrimary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            StatusBadge(
+                                text = "+${String.format("%.1f", item.revenueUpliftPercent)}%",
+                                backgroundColor = BhoomiGreenPrimary,
+                                contentColor = Color.White
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "${strings.monocropBaselineLabel}: ₹${formatInrNumber(baseIncome)}/ha",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BhoomiTextSecondary
+                            )
+                            Text(
+                                text = "${strings.intercropSystemNetLabel}: ₹${formatInrNumber(intercropIncome)}/ha",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BhoomiGreenPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Expandable Scientific Proof & Limiting Factors Accordion
+            TextButton(
+                onClick = { showFullDetails = !showFullDetails },
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = if (showFullDetails) strings.collapseDetailsLabel else strings.intercropRevenueEngineTitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = BhoomiGreenPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+                Icon(
+                    imageVector = if (showFullDetails) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    tint = BhoomiGreenPrimary,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+
+            AnimatedVisibility(visible = showFullDetails) {
+                Column(
+                    modifier = Modifier.padding(bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = item.variety.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = BhoomiTextSecondary
+                    )
+                    item.companionCropsList.forEach { comp ->
+                        Text(
+                            text = "• $comp",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = BhoomiTextPrimary
+                        )
+                    }
+                    Text(
+                        text = "${strings.agronomicProofSourceLabel}: ${item.scientificProofSummary}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = BhoomiEarthDark
+                    )
+                    item.limitingFactors.take(2).forEach { lf ->
+                        Row(verticalAlignment = Alignment.Top) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = null,
+                                tint = BhoomiWarningAmber,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = lf,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BhoomiEarthDark
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Action CTA Button
+            Button(
+                onClick = onSelectVariety,
+                colors = ButtonDefaults.buttonColors(containerColor = BhoomiGreenPrimary),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(42.dp)
+                    .testTag("select_variety_btn_${item.variety.id}")
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.TrendingUp,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = strings.selectCultivarGenerateTimelineBtn,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScoreMiniBar(
     label: String,
     score: Int,
-    color: Color,
     modifier: Modifier = Modifier
 ) {
+    val safeScore = score.coerceIn(0, 25)
+    val ratio = (safeScore / 25f).coerceIn(0f, 1f)
+    val barColor = when {
+        safeScore >= 21 -> BhoomiSuccessGreen
+        safeScore >= 16 -> BhoomiWarningAmber
+        else -> BhoomiErrorRed
+    }
     Column(modifier = modifier) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1327,25 +1236,38 @@ private fun PillarScoreMiniBar(
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, color = Color(0xFF555555))
+                style = MaterialTheme.typography.labelSmall,
+                color = BhoomiTextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
             Text(
-                text = "$score/25",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = color
-                )
+                text = "$safeScore/25",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = barColor,
+                maxLines = 1,
+                softWrap = false
             )
         }
+        Spacer(modifier = Modifier.height(3.dp))
         LinearProgressIndicator(
-            progress = { (score / 25f).coerceIn(0f, 1f) },
-            color = color,
-            trackColor = Color(0xFFE0E0E0),
+            progress = { ratio },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(5.dp)
-                .clip(RoundedCornerShape(3.dp))
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp)),
+            color = barColor,
+            trackColor = Color(0xFFECEFF1)
         )
+    }
+}
+
+private fun formatInrNumber(amount: Int): String {
+    return when {
+        amount >= 100000 -> String.format("%.2f L", amount / 100000.0)
+        amount >= 1000 -> String.format("%,d", amount)
+        else -> amount.toString()
     }
 }

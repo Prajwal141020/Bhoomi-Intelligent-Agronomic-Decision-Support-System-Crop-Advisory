@@ -1,297 +1,340 @@
 package com.example.ui.screens
 
-import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.AssignmentTurnedIn
-import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.example.ui.components.BhoomiDropdownField
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.model.CultivationTaskStage
 import com.example.ui.components.BhoomiOutlinedTextField
-import com.example.ui.components.SampleDataNotice
+import com.example.ui.components.MetricChip
+import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusBadge
+import com.example.ui.components.TtsSpeakButton
+import com.example.ui.localization.AgronomicContentLocalizer
+import com.example.ui.localization.LocalAppLanguage
 import com.example.ui.localization.LocalBhoomiStrings
-import com.example.ui.theme.BhoomiCardBg
-import com.example.ui.theme.BhoomiCardBorder
-import com.example.ui.theme.BhoomiGreenPrimary
-import com.example.ui.theme.StatusCompleted
-import com.example.ui.theme.StatusDue
-import com.example.ui.theme.StatusUpcoming
+import com.example.ui.navigation.Screen
+import com.example.ui.theme.*
 import com.example.ui.viewmodel.BhoomiViewModel
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CropSelectionScreen(
-    viewModel: BhoomiViewModel,
-    onNavigateBack: () -> Unit,
-    onBlueprintGenerated: () -> Unit
+    viewModel: BhoomiViewModel
 ) {
-    BackHandler { onNavigateBack() }
-
+    val selectedVariety by viewModel.selectedVariety.collectAsStateWithLifecycle()
+    val plots by viewModel.plots.collectAsStateWithLifecycle()
+    val activePlotId by viewModel.activePlotId.collectAsStateWithLifecycle()
+    val useAcres by viewModel.useAcresUnit.collectAsStateWithLifecycle()
     val strings = LocalBhoomiStrings.current
-    val plots by viewModel.plots.collectAsState()
-    val activePlotId by viewModel.activePlotId.collectAsState()
-    val selectedVariety by viewModel.selectedVariety.collectAsState()
+    val lang = LocalAppLanguage.current
+    val varieties = remember { viewModel.getVarieties() }
+    val activePlot = plots.find { it.id == activePlotId } ?: plots.firstOrNull()
 
-    var sowingDate by remember {
-        mutableStateOf(SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date()))
+    var currentVariety by remember(selectedVariety) {
+        mutableStateOf(selectedVariety ?: varieties.first())
     }
-
-    val currentPlot = plots.find { it.id == activePlotId } ?: plots.firstOrNull()
+    var sowingDate by remember { mutableStateOf("2025-02-01") }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFFBFDF8))
-            .padding(16.dp)
+            .background(Color(0xFFF7F9F7))
             .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+            .testTag("crop_selection_screen"),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onNavigateBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.back)
-            }
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = strings.cropAndVarietyConfirmation,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = BhoomiGreenPrimary
-                )
-            )
-        }
+        SectionHeader(
+            title = strings.cropConfirmationTitle,
+            subtitle = strings.cropConfirmationSub,
+            icon = Icons.Default.Agriculture,
+            onBackClick = { viewModel.navigateBack() }
+        )
 
-        SampleDataNotice()
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        if (selectedVariety != null) {
-            val v = selectedVariety!!
+        // Registered Plot Selector
+        if (plots.isNotEmpty()) {
             Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = BhoomiCardBg),
-                border = androidx.compose.foundation.BorderStroke(1.dp, BhoomiCardBorder)
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, Color(0xFFE2E8E2)),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(14.dp)) {
                     Text(
-                        text = strings.selectedVarietySpecifications,
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = BhoomiGreenPrimary
-                        )
+                        text = strings.selectRegisteredPlotTitle,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = BhoomiGreenPrimary,
+                        fontWeight = FontWeight.Bold
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(text = v.varietyName, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                    Text(text = "${v.cropName} • ${v.breeder}", style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF666666)))
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(text = "• Maturity Duration: ${v.durationDays} Days", style = MaterialTheme.typography.bodySmall)
-                    Text(text = "• Yield Benchmark: ${v.potentialYieldQHa} Q/ha", style = MaterialTheme.typography.bodySmall)
-                    Text(text = "• Water Requirement: ${v.waterRequirement}", style = MaterialTheme.typography.bodySmall)
-                    Text(text = "• Disease Resistance: ${v.resistanceProfile}", style = MaterialTheme.typography.bodySmall)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        plots.forEach { plot ->
+                            val isSelected = plot.id == activePlotId
+                            val normalizedName = AgronomicContentLocalizer.normalizePlotName(plot.plotName)
+                            val areaLabel = AgronomicContentLocalizer.formatArea(plot.areaHectares, useAcres, lang)
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { viewModel.setActivePlot(plot.id) },
+                                label = {
+                                    Text(
+                                        text = "$normalizedName ($areaLabel)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = BhoomiGreenPrimary,
+                                    selectedLabelColor = Color.White
+                                )
+                            )
+                        }
+                    }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        // Variety Picker Chips
+        Text(
+            text = strings.selectCultivarHeader,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = BhoomiTextPrimary
+        )
 
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            varieties.forEach { v ->
+                FilterChip(
+                    selected = currentVariety.id == v.id,
+                    onClick = { currentVariety = v },
+                    label = {
+                        Text(
+                            text = "${AgronomicContentLocalizer.localizeCropName(v.cropName, lang)} • ${v.varietyName}",
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = BhoomiGreenPrimary,
+                        selectedLabelColor = Color.White
+                    )
+                )
+            }
+        }
+
+        // Selected Variety Specification Card
         Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
-            border = androidx.compose.foundation.BorderStroke(1.dp, BhoomiCardBorder)
+            border = BorderStroke(1.dp, Color(0xFFE2E8E2)),
+            modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = strings.assignToPlotAndSowingCalendar,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                    text = strings.selectedCultivarSpecs,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = BhoomiGreenPrimary,
+                    fontWeight = FontWeight.Bold
                 )
-
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "${AgronomicContentLocalizer.localizeCropName(currentVariety.cropName, lang)} (${currentVariety.varietyName})",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = BhoomiTextPrimary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = currentVariety.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = BhoomiTextSecondary
+                )
                 Spacer(modifier = Modifier.height(12.dp))
-
-                // Plot dropdown
-                BhoomiDropdownField(
-                    value = currentPlot?.let { "${it.plotName} (${it.areaHectares} ha)" } ?: strings.targetPlot,
-                    label = strings.targetPlot,
-                    options = plots,
-                    getOptionLabel = { "${it.plotName} (${it.areaHectares} ha)" },
-                    onOptionSelected = { plot -> viewModel.setActivePlot(plot.id) },
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    testTag = "select_plot_dropdown"
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MetricChip(
+                        label = strings.durationMetricLabel,
+                        value = "${currentVariety.durationDays} ${strings.daysSuffix}",
+                        modifier = Modifier.weight(1f)
+                    )
+                    MetricChip(
+                        label = strings.potentialYieldMetricLabel,
+                        value = "${currentVariety.potentialYieldQuintalsPerHa} Q/ha",
+                        modifier = Modifier.weight(1f)
+                    )
+                    MetricChip(
+                        label = strings.waterDemandMetricLabel,
+                        value = AgronomicContentLocalizer.localizeWaterLevel(currentVariety.waterRequirementLevel, lang),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // Sowing Date Input
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = BorderStroke(1.dp, Color(0xFFE2E8E2)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = strings.targetPlotAndSowingConfig,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = BhoomiTextPrimary
                 )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "${strings.activePlotPrefix}: ${
+                        AgronomicContentLocalizer.normalizePlotName(activePlot?.plotName ?: "Plot-001")
+                    } (${
+                        AgronomicContentLocalizer.formatArea(activePlot?.areaHectares ?: 1.45, useAcres, lang)
+                    })",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = BhoomiTextSecondary
+                )
+                Spacer(modifier = Modifier.height(10.dp))
                 BhoomiOutlinedTextField(
                     value = sowingDate,
                     onValueChange = { sowingDate = it },
-                    label = { Text(strings.scheduledSowingDateLabel) },
-                    leadingIcon = { Icon(Icons.Default.CalendarToday, contentDescription = null, tint = BhoomiGreenPrimary) },
-                    supportingText = { Text("All 7 cultivation stages will calculate dynamically from this date.") },
-                    modifier = Modifier.fillMaxWidth().testTag("sowing_date_input")
+                    label = strings.sowingTransplantingDateLabel,
+                    leadingIcon = Icons.Default.Event,
+                    modifier = Modifier.fillMaxWidth(),
+                    testTag = "sowing_date_input"
                 )
-
-                Spacer(modifier = Modifier.height(20.dp))
-
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "${strings.sowingDatePrefix}: ${AgronomicContentLocalizer.formatFriendlyDate(sowingDate)}  •  ${strings.estHarvestPrefix}: ${
+                        AgronomicContentLocalizer.computeHarvestDateFormatted(sowingDate, currentVariety.durationDays)
+                    }",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = BhoomiGreenPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(14.dp))
                 Button(
                     onClick = {
+                        viewModel.selectVarietyForCultivation(currentVariety)
                         viewModel.generateBlueprint(sowingDate)
-                        onBlueprintGenerated()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = BhoomiGreenPrimary),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
-                        .testTag("generate_blueprint_confirm_button")
+                        .testTag("generate_blueprint_confirm_btn")
                 ) {
-                    Icon(Icons.Default.AssignmentTurnedIn, contentDescription = null)
+                    Icon(imageVector = Icons.Default.AutoGraph, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(strings.generateCultivationBlueprintBtn, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = strings.generateCultivationBlueprintBtn,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CultivationBlueprintScreen(
-    viewModel: BhoomiViewModel,
-    onNavigateBack: () -> Unit,
-    onNavigateToNutrients: () -> Unit,
-    onNavigateToPathology: () -> Unit
+    viewModel: BhoomiViewModel
 ) {
-    BackHandler { onNavigateBack() }
+    val blueprint by viewModel.cultivationBlueprint.collectAsStateWithLifecycle()
+    val plots by viewModel.plots.collectAsStateWithLifecycle()
+    val activePlotId by viewModel.activePlotId.collectAsStateWithLifecycle()
+    val useAcres by viewModel.useAcresUnit.collectAsStateWithLifecycle()
+    val ttsEnabled by viewModel.ttsEnabled.collectAsStateWithLifecycle()
 
     val strings = LocalBhoomiStrings.current
-    val blueprint by viewModel.cultivationBlueprint.collectAsState()
-    val plots by viewModel.plots.collectAsState()
-    val activePlotId by viewModel.activePlotId.collectAsState()
-
-    var expandedTaskIndex by remember { mutableStateOf<Int?>(null) }
-    var taskNoteText by remember { mutableStateOf("") }
+    val lang = LocalAppLanguage.current
+    val activePlot = plots.find { it.id == activePlotId } ?: plots.firstOrNull()
+    val plotAreaHa = activePlot?.areaHectares ?: 1.45
+    val plotDisplayName = AgronomicContentLocalizer.normalizePlotName(
+        activePlot?.plotName ?: strings.activePlotPrefix
+    )
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFFBFDF8))
-            .padding(16.dp)
+            .background(Color(0xFFF7F9F7))
             .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .testTag("blueprint_screen"),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onNavigateBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.back)
-                }
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = strings.blueprint,
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = BhoomiGreenPrimary
-                    )
-                )
-            }
-
-            Surface(
-                color = Color(0xFFE8F5E9),
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier.clickable { onNavigateToNutrients() }
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(strings.nutrientSchedule, style = MaterialTheme.typography.labelSmall.copy(color = BhoomiGreenPrimary, fontWeight = FontWeight.Bold))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = BhoomiGreenPrimary, modifier = Modifier.size(12.dp))
-                }
-            }
-        }
-
-        SampleDataNotice()
-
-        // Top Plot Selector Row on Blueprint Screen
+        // Active Plot Switcher Chips
         if (plots.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = strings.activeCultivationPlot,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF333333)
-                )
-            )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 plots.forEach { plot ->
                     val isSelected = plot.id == activePlotId
+                    val normalizedName = AgronomicContentLocalizer.normalizePlotName(plot.plotName)
+                    val formattedArea = AgronomicContentLocalizer.formatArea(plot.areaHectares, useAcres, lang)
                     FilterChip(
                         selected = isSelected,
                         onClick = { viewModel.setActivePlot(plot.id) },
-                        label = { Text("${plot.plotName} (${plot.areaHectares} ha)", fontSize = 11.5.sp) },
+                        label = {
+                            Text(
+                                text = "$normalizedName • $formattedArea",
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Landscape,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = BhoomiGreenPrimary,
-                            selectedLabelColor = Color.White
+                            selectedLabelColor = Color.White,
+                            selectedLeadingIconColor = Color.White
                         ),
                         modifier = Modifier.testTag("blueprint_plot_chip_${plot.id}")
                     )
@@ -299,251 +342,560 @@ fun CultivationBlueprintScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
-
-        if (blueprint != null) {
-            val bp = blueprint!!
-            val resolvedPlot = plots.find { it.id == bp.plotId }
-                ?: plots.find { it.id == activePlotId }
-                ?: plots.firstOrNull()
-            val displayPlotName = resolvedPlot?.plotName ?: bp.plotId
-
-            // Blueprint Header card
+        val bp = blueprint
+        if (bp == null) {
             Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = BhoomiCardBg),
-                border = androidx.compose.foundation.BorderStroke(1.dp, BhoomiCardBorder)
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, Color(0xFFE2E8E2)),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = bp.varietyName, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                            Text(
-                                text = "${bp.cropName} • $displayPlotName",
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    color = BhoomiGreenPrimary,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            )
-                        }
-                        StatusBadge(status = bp.overallStatus)
-                    }
-
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = strings.noActiveBlueprintMsg,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                     Spacer(modifier = Modifier.height(10.dp))
-                    Divider(color = Color(0xFFEEEEEE))
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    Button(
+                        onClick = { viewModel.navigateTo(Screen.CropSelection) },
+                        colors = ButtonDefaults.buttonColors(containerColor = BhoomiGreenPrimary)
                     ) {
-                        Text(text = "${strings.sowingDate}: ${bp.sowingDate}", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold))
-                        Text(text = "${strings.estimatedHarvest}: ${bp.estimatedHarvestDate}", style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold, color = BhoomiGreenPrimary))
-                        Text(text = "${bp.totalDurationDays} Days", style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF666666)))
+                        Text(strings.configureCropSowingDateBtn)
                     }
                 }
             }
+            return@Column
+        }
 
-            Spacer(modifier = Modifier.height(16.dp))
+        // Crop Lifecycle Progress Header Card
+        val totalStages = bp.stages.size.coerceAtLeast(1)
+        val completedStages = bp.stages.count { it.status == "Completed" }
+        val activeStage = bp.stages.firstOrNull { it.status == "Due" }
+            ?: bp.stages.firstOrNull { it.status != "Completed" }
+            ?: bp.stages.lastOrNull()
+        val activeStageOrder = activeStage?.stageOrder ?: completedStages.coerceAtLeast(1)
+        val progressFraction = (completedStages.toFloat() / totalStages.toFloat()).coerceIn(0.08f, 1f)
+        val localizedCropName = AgronomicContentLocalizer.localizeCropName(bp.cropName, lang)
+        val friendlySowingDate = AgronomicContentLocalizer.formatFriendlyDate(bp.sowingDate)
+        val friendlyHarvestDate = AgronomicContentLocalizer.computeHarvestDateFormatted(
+            bp.sowingDate,
+            bp.totalDurationDays
+        )
+        val formattedPlotArea = AgronomicContentLocalizer.formatArea(plotAreaHa, useAcres, lang)
 
-            Text(
-                text = strings.chronologicalCropLifecycleHeader,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                modifier = Modifier.padding(vertical = 4.dp)
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = BhoomiGreenPrimary),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "$plotDisplayName ($formattedPlotArea)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = BhoomiGoldLight,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "$localizedCropName • ${bp.varietyName}",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    StatusBadge(
+                        text = "${strings.stageProgressPrefix} $activeStageOrder ${strings.stageOfLabel} $totalStages",
+                        backgroundColor = BhoomiGoldAccent,
+                        contentColor = BhoomiTextPrimary
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                LinearProgressIndicator(
+                    progress = { progressFraction },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                    color = BhoomiGoldAccent,
+                    trackColor = Color.White.copy(alpha = 0.22f)
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Sowing Date & Computed Harvest Date with explicit spacing so they never collide
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        color = Color.White.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                            Text(
+                                text = strings.sowingDatePrefix,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.80f),
+                                maxLines = 1
+                            )
+                            Text(
+                                text = friendlySowingDate,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                    Surface(
+                        color = Color.White.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                            Text(
+                                text = strings.estHarvestPrefix,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BhoomiGoldLight,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = friendlyHarvestDate,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${strings.expectedYieldLabel}: ${bp.expectedYieldPerHectare}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.90f),
+                        fontWeight = FontWeight.Medium
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(
+                            color = Color.White.copy(alpha = 0.18f),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.clickable { viewModel.navigateTo(Screen.NutrientSchedule) }
+                        ) {
+                            Text(
+                                text = strings.nutrientScheduleCardTitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                        Surface(
+                            color = Color.White.copy(alpha = 0.18f),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .clickable { viewModel.navigateTo(Screen.CropSelection) }
+                                .testTag("change_variety_blueprint_btn")
+                        ) {
+                            Text(
+                                text = strings.changeVarietyBtn,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BhoomiGoldLight,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Accordion Stage Timeline Cards
+        bp.stages.forEachIndexed { idx, task ->
+            val isLast = idx == bp.stages.lastIndex
+            BlueprintStageAccordionCard(
+                task = task,
+                sowingDateIso = bp.sowingDate,
+                plotAreaHa = plotAreaHa,
+                useAcres = useAcres,
+                plotDisplayName = plotDisplayName,
+                ttsEnabled = ttsEnabled,
+                isLastStage = isLast,
+                onStatusChange = { newStatus, note ->
+                    viewModel.updateTaskStatus(idx, newStatus, note)
+                }
             )
+        }
+    }
+}
 
-            // Timeline items
-            bp.tasks.forEachIndexed { index, task ->
-                val isExpanded = expandedTaskIndex == index
-                val isCompleted = task.status.equals("Completed", ignoreCase = true)
+@Composable
+private fun BlueprintStageAccordionCard(
+    task: CultivationTaskStage,
+    sowingDateIso: String,
+    plotAreaHa: Double,
+    useAcres: Boolean,
+    plotDisplayName: String,
+    ttsEnabled: Boolean,
+    isLastStage: Boolean,
+    onStatusChange: (String, String) -> Unit
+) {
+    val strings = LocalBhoomiStrings.current
+    val lang = LocalAppLanguage.current
 
+    val isCompleted = task.status == "Completed"
+    val isDue = task.status == "Due"
+
+    // Default expanded only for the current "Due" stage; completed & upcoming collapsed by default
+    var expanded by remember(task.stageOrder, task.status) {
+        mutableStateOf(isDue)
+    }
+    var notesText by remember(task.farmerNotes) { mutableStateOf(task.farmerNotes) }
+
+    val localizedStageTitle = AgronomicContentLocalizer.localizeStageTitle(task.stageTitle, lang)
+    val calendarWindow = AgronomicContentLocalizer.computeStageCalendarWindow(sowingDateIso, task.dayRange)
+    val scaledInputs = AgronomicContentLocalizer.scaleDosageForPlot(
+        rawDosage = task.recommendedInputs,
+        areaHa = plotAreaHa,
+        useAcres = useAcres,
+        plotName = plotDisplayName,
+        lang = lang
+    )
+
+    val nodeColor = when (task.status) {
+        "Completed" -> BhoomiSuccessGreen
+        "Due" -> BhoomiWarningAmber
+        else -> Color(0xFFB0BEC5)
+    }
+    val cardBorderColor = when (task.status) {
+        "Due" -> BhoomiGreenPrimary
+        "Completed" -> BhoomiSuccessGreen.copy(alpha = 0.35f)
+        else -> Color(0xFFE2E8E2)
+    }
+    val cardBorderWidth = if (isDue) 1.5.dp else 1.dp
+
+    // Split instructions into readable bullet points
+    val bulletSteps = remember(task.actionRequired) {
+        task.actionRequired
+            .split(". ")
+            .map { it.trim().trimEnd('.') }
+            .filter { it.isNotBlank() }
+    }
+
+    val speechPayload = remember(localizedStageTitle, calendarWindow, task.actionRequired, scaledInputs) {
+        "$localizedStageTitle. $calendarWindow. ${task.actionRequired}. $scaledInputs"
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top
+    ) {
+        // Slim Vertical Timeline Spine
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .width(26.dp)
+                .padding(top = 14.dp)
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = nodeColor,
+                modifier = Modifier.size(20.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (isCompleted) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    } else {
+                        Text(
+                            text = task.stageOrder.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+            if (!isLastStage) {
+                Box(
+                    modifier = Modifier
+                        .width(2.dp)
+                        .height(if (expanded) 220.dp else 44.dp)
+                        .background(nodeColor.copy(alpha = 0.35f))
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = if (isCompleted && !expanded) Color(0xFFFDFEFD) else Color.White
+            ),
+            border = BorderStroke(cardBorderWidth, cardBorderColor),
+            elevation = CardDefaults.cardElevation(defaultElevation = if (isDue) 2.dp else 0.dp),
+            modifier = Modifier
+                .weight(1f)
+                .testTag("stage_card_${task.stageOrder}")
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                // Collapsed/Header Row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 4.dp)
+                        .clickable { expanded = !expanded },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Vertical Timeline Node
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.width(36.dp)
-                    ) {
-                        val nodeColor = when (task.status.lowercase()) {
-                            "completed" -> StatusCompleted
-                            "due" -> StatusDue
-                            else -> StatusUpcoming
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(nodeColor),
-                            contentAlignment = Alignment.Center
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "${task.stageOrder}",
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                text = localizedStageTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = BhoomiTextPrimary
                             )
                         }
-                        if (index < bp.tasks.size - 1) {
-                            Box(
-                                modifier = Modifier
-                                    .width(2.dp)
-                                    .height(84.dp)
-                                    .background(Color(0xFFE0E0E0))
-                            )
-                        }
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "$calendarWindow  •  ${task.dayRange}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isDue) BhoomiGreenPrimary else BhoomiTextSecondary,
+                            fontWeight = if (isDue) FontWeight.SemiBold else FontWeight.Normal
+                        )
                     }
-
                     Spacer(modifier = Modifier.width(8.dp))
-
-                    // Task Content Card
-                    Card(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable {
-                                expandedTaskIndex = if (isExpanded) null else index
-                                taskNoteText = task.cultivatorNotes
-                            }
-                            .border(1.dp, if (task.status == "Due") StatusDue else BhoomiCardBorder, RoundedCornerShape(12.dp)),
-                        colors = CardDefaults.cardColors(containerColor = BhoomiCardBg),
-                        shape = RoundedCornerShape(12.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
+                        val badgeBg = when (task.status) {
+                            "Completed" -> BhoomiSuccessGreen.copy(alpha = 0.14f)
+                            "Due" -> BhoomiWarningAmber.copy(alpha = 0.18f)
+                            else -> Color(0xFFECEFF1)
+                        }
+                        val badgeFg = when (task.status) {
+                            "Completed" -> BhoomiSuccessGreen
+                            "Due" -> BhoomiEarthDark
+                            else -> BhoomiTextSecondary
+                        }
+                        val statusText = when (task.status) {
+                            "Completed" -> strings.completedStatusBtn
+                            "Due" -> strings.inProgressStatusBtn
+                            else -> strings.upcomingStatusBtn
+                        }
+                        StatusBadge(
+                            text = statusText,
+                            backgroundColor = badgeBg,
+                            contentColor = badgeFg
+                        )
+                        Icon(
+                            imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = if (expanded) strings.collapseDetailsLabel else strings.tapToExpandStage,
+                            tint = BhoomiTextSecondary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                // Expanded Accordion Content
+                AnimatedVisibility(visible = expanded) {
+                    Column(modifier = Modifier.padding(top = 12.dp)) {
+                        HorizontalDivider(color = Color(0xFFEDF2ED))
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // TTS Audio Read-Aloud Button + Section Label
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = strings.actionStepsLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = BhoomiGreenPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            TtsSpeakButton(
+                                textToSpeak = speechPayload,
+                                enabled = ttsEnabled
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        // Bulleted Action Steps
+                        bulletSteps.forEach { step ->
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 3.dp),
+                                verticalAlignment = Alignment.Top
                             ) {
                                 Text(
-                                    text = task.stageName,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        color = Color(0xFF666666),
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                )
-                                StatusBadge(status = task.status)
-                            }
-
-                            Spacer(modifier = Modifier.height(4.dp))
-
-                            Text(
-                                text = task.taskTitle,
-                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    text = "•",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = BhoomiGreenPrimary,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF1B1B1B)
+                                    modifier = Modifier.padding(end = 8.dp)
                                 )
-                            )
-
-                            Spacer(modifier = Modifier.height(4.dp))
-
-                            Text(
-                                text = task.description,
-                                style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF444444), fontSize = 11.5.sp)
-                            )
-
-                            Spacer(modifier = Modifier.height(6.dp))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column {
-                                    Text(
-                                        text = "Scheduled: ${task.scheduledDate} (${task.das} DAS)",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.Medium,
-                                            color = Color(0xFF0277BD)
-                                        )
-                                    )
-                                    Text(
-                                        text = task.category,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            color = Color(0xFF777777),
-                                            fontSize = 10.sp
-                                        )
-                                    )
-                                }
-
-                                // Direct One-Tap Mark Completed / Status Button
-                                OutlinedButton(
-                                    onClick = {
-                                        val nextStatus = if (isCompleted) "Due" else "Completed"
-                                        viewModel.updateTaskStatus(task.stageOrder, nextStatus, task.cultivatorNotes)
-                                    },
-                                    shape = RoundedCornerShape(8.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = if (isCompleted) Color(0xFFE8F5E9) else Color.White,
-                                        contentColor = BhoomiGreenPrimary
-                                    ),
-                                    modifier = Modifier.testTag("quick_complete_stage_${task.stageOrder}")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(14.dp),
-                                        tint = BhoomiGreenPrimary
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = if (isCompleted) strings.completedStatusBadge else strings.markCompleted,
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-
-                            // Interactive Status Toggles if expanded
-                            if (isExpanded) {
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Divider(color = Color(0xFFEEEEEE))
-                                Spacer(modifier = Modifier.height(8.dp))
-
                                 Text(
-                                    text = strings.updateFieldStatus,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                                    text = step,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = BhoomiTextPrimary
                                 )
+                            }
+                        }
 
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    listOf("Upcoming", "Due", "Completed").forEach { statusOption ->
-                                        val isCurrent = task.status.equals(statusOption, ignoreCase = true)
-                                        OutlinedButton(
-                                            onClick = {
-                                                viewModel.updateTaskStatus(task.stageOrder, statusOption, taskNoteText)
-                                            },
-                                            shape = RoundedCornerShape(6.dp),
-                                            colors = ButtonDefaults.outlinedButtonColors(
-                                                containerColor = if (isCurrent) BhoomiGreenPrimary else Color.Transparent,
-                                                contentColor = if (isCurrent) Color.White else Color(0xFF333333)
-                                            ),
-                                            modifier = Modifier.weight(1f).testTag("status_toggle_${task.stageOrder}_$statusOption")
-                                        ) {
-                                            Text(statusOption, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                }
+                        Spacer(modifier = Modifier.height(10.dp))
 
-                                OutlinedTextField(
-                                    value = taskNoteText,
-                                    onValueChange = {
-                                        taskNoteText = it
-                                        viewModel.updateTaskStatus(task.stageOrder, task.status, it)
+                        // Plot-Scaled Inputs & Water Box
+                        Surface(
+                            color = BhoomiGreenSurface,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, BhoomiGreenPrimary.copy(alpha = 0.2f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    text = strings.inputsAndWaterLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = BhoomiGreenPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = scaledInputs,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = BhoomiTextPrimary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "${strings.irrigationTargetPrefix}: ${task.irrigationTarget}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = BhoomiEarthDark
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        // Cultivator Field Observation Note
+                        BhoomiOutlinedTextField(
+                            value = notesText,
+                            onValueChange = {
+                                notesText = it
+                                onStatusChange(task.status, it)
+                            },
+                            label = strings.cultivatorFieldNotesLabel,
+                            modifier = Modifier.fillMaxWidth(),
+                            testTag = "stage_notes_${task.stageOrder}"
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        // Status Pills
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                "Completed" to strings.completedStatusBtn,
+                                "Due" to strings.inProgressStatusBtn,
+                                "Upcoming" to strings.upcomingStatusBtn
+                            ).forEach { (statusCode, localizedLabel) ->
+                                val selected = task.status == statusCode
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onStatusChange(statusCode, notesText) },
+                                    label = {
+                                        Text(
+                                            text = localizedLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
                                     },
-                                    label = { Text(strings.fieldExecutionNotes) },
-                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = BhoomiGreenPrimary,
+                                        selectedLabelColor = Color.White
+                                    ),
+                                    modifier = Modifier.testTag("stage_${task.stageOrder}_status_$statusCode")
                                 )
                             }
                         }
                     }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Full-Width Bottom Action Footer Button (never wraps vertically)
+                Button(
+                    onClick = {
+                        val nextStatus = if (isCompleted) "Due" else "Completed"
+                        onStatusChange(nextStatus, notesText)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isCompleted) BhoomiSuccessGreen else BhoomiGreenPrimary
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(40.dp)
+                        .testTag("quick_complete_stage_${task.stageOrder}")
+                ) {
+                    Icon(
+                        imageVector = if (isCompleted) Icons.Default.CheckCircle else Icons.Default.Done,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isCompleted) "${strings.completedStatusBtn} ✓" else strings.markCompletedBtn,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

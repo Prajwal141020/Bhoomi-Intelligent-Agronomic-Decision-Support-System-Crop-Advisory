@@ -1,618 +1,893 @@
 package com.example.ui.screens
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.model.PathologyRecord
+import com.example.ui.components.BhoomiDropdownField
 import com.example.ui.components.BhoomiOutlinedTextField
-import com.example.ui.components.SampleDataNotice
+import com.example.ui.components.SectionHeader
+import com.example.ui.components.StatusBadge
+import com.example.ui.components.TtsSpeakButton
+import com.example.ui.localization.AgronomicContentLocalizer
+import com.example.ui.localization.LocalAppLanguage
 import com.example.ui.localization.LocalBhoomiStrings
-import com.example.ui.theme.BhoomiCardBg
-import com.example.ui.theme.BhoomiCardBorder
-import com.example.ui.theme.BhoomiGreenPrimary
-import com.example.ui.theme.StatusDue
+import com.example.ui.theme.*
 import com.example.ui.viewmodel.BhoomiViewModel
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NutrientScheduleScreen(
-    viewModel: BhoomiViewModel,
-    onNavigateBack: () -> Unit
+    viewModel: BhoomiViewModel
 ) {
-    BackHandler { onNavigateBack() }
+    val activeTab by viewModel.nutrientTypeTab.collectAsStateWithLifecycle()
+    val blueprint by viewModel.cultivationBlueprint.collectAsStateWithLifecycle()
+    val plots by viewModel.plots.collectAsStateWithLifecycle()
+    val activePlotId by viewModel.activePlotId.collectAsStateWithLifecycle()
+    val useAcres by viewModel.useAcresUnit.collectAsStateWithLifecycle()
+    val ttsEnabled by viewModel.ttsEnabled.collectAsStateWithLifecycle()
 
     val strings = LocalBhoomiStrings.current
-    val nutrientTab by viewModel.nutrientTypeTab.collectAsState()
-    val blueprint by viewModel.cultivationBlueprint.collectAsState()
-    val scheduleItems = viewModel.getActiveNutrientSchedule()
+    val lang = LocalAppLanguage.current
+
+    val activePlot = plots.find { it.id == activePlotId } ?: plots.firstOrNull()
+    val plotAreaHa = activePlot?.areaHectares ?: 1.45
+    val plotName = AgronomicContentLocalizer.normalizePlotName(activePlot?.plotName ?: "Plot-001")
+    val formattedPlotArea = AgronomicContentLocalizer.formatArea(plotAreaHa, useAcres, lang)
+
+    val scheduleItems = remember(activeTab, blueprint) {
+        viewModel.getActiveNutrientSchedule()
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFFBFDF8))
-            .padding(16.dp)
+            .background(Color(0xFFF7F9F7))
             .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .testTag("nutrient_schedule_screen"),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onNavigateBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.back)
-            }
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = strings.nutrientSchedule,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = BhoomiGreenPrimary
-                )
-            )
-        }
+        SectionHeader(
+            title = strings.precisionNutrientTitle,
+            subtitle = "$plotName ($formattedPlotArea) • ${
+                AgronomicContentLocalizer.localizeCropName(blueprint?.cropName ?: "Paddy", lang)
+            } (${blueprint?.varietyName ?: "MTU-1010"})",
+            icon = Icons.Default.Science,
+            onBackClick = { viewModel.navigateBack() }
+        )
 
-        SampleDataNotice()
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Target Variety Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = BhoomiCardBg),
-            border = androidx.compose.foundation.BorderStroke(1.dp, BhoomiCardBorder)
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Text(
-                    text = "${strings.blueprint}: ${blueprint?.varietyName ?: "MTU-1010"}",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1B1B1B)
-                    )
-                )
-                Text(
-                    text = "${blueprint?.cropName ?: "Paddy"} • ${blueprint?.totalDurationDays ?: 125} Days",
-                    style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF666666))
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // Chemical vs Organic Tabs
-        TabRow(
-            selectedTabIndex = if (nutrientTab == "Chemical") 0 else 1,
-            containerColor = Color.White,
-            contentColor = BhoomiGreenPrimary
-        ) {
-            Tab(
-                selected = nutrientTab == "Chemical",
-                onClick = { viewModel.setNutrientTypeTab("Chemical") },
-                text = { Text(strings.chemicalNpkProtocol, fontWeight = FontWeight.Bold) },
-                modifier = Modifier.testTag("nutrient_tab_chemical")
-            )
-            Tab(
-                selected = nutrientTab == "Organic",
-                onClick = { viewModel.setNutrientTypeTab("Organic") },
-                text = { Text(strings.organicBioNutrients, fontWeight = FontWeight.Bold) },
-                modifier = Modifier.testTag("nutrient_tab_organic")
-            )
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        if (scheduleItems.isEmpty()) {
-            Box(
+        // Plot Switcher Row
+        if (plots.isNotEmpty()) {
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = strings.verifiedRecommendationUnavailable,
-                    style = MaterialTheme.typography.bodyMedium.copy(color = Color(0xFF777777))
-                )
+                plots.forEach { plot ->
+                    val isSelected = plot.id == activePlotId
+                    val normName = AgronomicContentLocalizer.normalizePlotName(plot.plotName)
+                    val areaStr = AgronomicContentLocalizer.formatArea(plot.areaHectares, useAcres, lang)
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = { viewModel.setActivePlot(plot.id) },
+                        label = {
+                            Text(
+                                text = "$normName • $areaStr",
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = BhoomiGreenPrimary,
+                            selectedLabelColor = Color.White
+                        )
+                    )
+                }
             }
-        } else {
-            scheduleItems.forEach { item ->
-                Card(
+        }
+
+        // Segmented Toggle: Chemical NPK vs Organic & Bio-Input
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            listOf(
+                "Chemical" to strings.chemicalNpkTab,
+                "Organic" to strings.organicBioTab
+            ).forEach { (typeCode, label) ->
+                val isSelected = activeTab == typeCode
+                Button(
+                    onClick = { viewModel.setNutrientTypeTab(typeCode) },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isSelected) BhoomiGreenPrimary else Color.White,
+                        contentColor = if (isSelected) Color.White else BhoomiTextPrimary
+                    ),
+                    border = if (isSelected) null else BorderStroke(1.dp, Color(0xFFE2E8E2)),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp)
-                        .border(1.dp, BhoomiCardBorder, RoundedCornerShape(12.dp)),
-                    colors = CardDefaults.cardColors(containerColor = BhoomiCardBg),
-                    shape = RoundedCornerShape(12.dp)
+                        .weight(1f)
+                        .height(44.dp)
+                        .testTag("nutrient_tab_$typeCode")
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        // Redesigned Dosage Cards (with 50 DAS pill in header & Total for Your Plot highlighted box)
+        scheduleItems.forEach { item ->
+            val localizedStage = AgronomicContentLocalizer.localizeStageTitle(item.growthStage, lang)
+            val totalForPlotText = AgronomicContentLocalizer.scaleDosageForPlot(
+                rawDosage = item.dosagePerHectare,
+                areaHa = plotAreaHa,
+                useAcres = useAcres,
+                plotName = plotName,
+                lang = lang
+            )
+            val calendarBadge = blueprint?.sowingDate?.let { sowingIso ->
+                if (item.targetDaysAfterSowing > 0) {
+                    AgronomicContentLocalizer.computeStageCalendarWindow(
+                        sowingIso,
+                        "Day ${item.targetDaysAfterSowing}–${item.targetDaysAfterSowing + 5}"
+                    )
+                } else {
+                    AgronomicContentLocalizer.formatFriendlyDate(sowingIso)
+                }
+            } ?: "${item.targetDaysAfterSowing} ${strings.dasSuffix}"
+
+            val speechText = "$localizedStage. ${item.inputName}. $totalForPlotText. ${item.applicationMethod}"
+
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, Color(0xFFE2E8E2)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    // Header with Stage Title + Non-Wrapping 50 DAS Pill
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = item.growthStage,
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = BhoomiGreenPrimary
-                                )
+                                text = localizedStage,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = BhoomiGreenPrimary,
+                                fontWeight = FontWeight.Bold
                             )
-                            Surface(
-                                color = if (item.nutrientType == "Chemical") Color(0xFFE3F2FD) else Color(0xFFE8F5E9),
-                                shape = RoundedCornerShape(6.dp)
-                            ) {
-                                Text(
-                                    text = item.nutrientType,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (item.nutrientType == "Chemical") Color(0xFF0277BD) else BhoomiGreenPrimary
-                                    )
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Text(
-                            text = item.fertilizerName,
-                            style = MaterialTheme.typography.bodyMedium.copy(
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = item.inputName,
+                                style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF1B1B1B)
-                            )
-                        )
-                        Text(
-                            text = item.macronutrientSplit,
-                            style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF555555), fontWeight = FontWeight.Medium)
-                        )
-
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "${strings.calibratedDosageLabel}: ${item.dosage}",
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF2E7D32)
-                                )
-                            )
-                            Text(
-                                text = "${item.das} DAS",
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFF0277BD)
-                                )
+                                color = BhoomiTextPrimary
                             )
                         }
-
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        Text(
-                            text = "${item.method} • ${item.timing}",
-                            style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF666666), fontSize = 11.sp)
-                        )
-
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        Text(
-                            text = item.instructions,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = Color(0xFF444444),
-                                fontSize = 11.5.sp
-                            )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        StatusBadge(
+                            text = "${item.targetDaysAfterSowing} ${strings.dasSuffix} • $calendarBadge",
+                            backgroundColor = Color(0xFFFFF8E1),
+                            contentColor = BhoomiEarthDark
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Bold Highlighted Box: Total Required for Farmer's Active Plot
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = BhoomiGreenSurface,
+                        border = BorderStroke(1.dp, BhoomiGreenPrimary.copy(alpha = 0.25f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${strings.totalForYourPlotPrefix} ($plotName • $formattedPlotArea)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = BhoomiGreenPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                TtsSpeakButton(
+                                    textToSpeak = speechText,
+                                    enabled = ttsEnabled
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = totalForPlotText,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = BhoomiTextPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "${strings.perHaRatePrefix}: ${item.dosagePerHectare}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BhoomiTextSecondary
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Concise Application Method & Micro-Nutrient Tip
+                    Text(
+                        text = "${strings.methodPrefix}: ${item.applicationMethod}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = BhoomiTextPrimary
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "${strings.notePrefix}: ${item.microNutrientNotes}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = BhoomiTextSecondary
+                    )
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PathologyScreen(
-    viewModel: BhoomiViewModel,
-    onNavigateBack: () -> Unit
+    viewModel: BhoomiViewModel
 ) {
-    BackHandler { onNavigateBack() }
+    val selectedCropId by viewModel.pathologyCropFilter.collectAsStateWithLifecycle()
+    val symptomInput by viewModel.diagnosticSymptomInput.collectAsStateWithLifecycle()
+    val diagnosisResult by viewModel.diagnosticResult.collectAsStateWithLifecycle()
+    val capturedBitmap by viewModel.capturedLeafBitmap.collectAsStateWithLifecycle()
+    val capturedUri by viewModel.capturedLeafUri.collectAsStateWithLifecycle()
+    val plots by viewModel.plots.collectAsStateWithLifecycle()
+    val activePlotId by viewModel.activePlotId.collectAsStateWithLifecycle()
+    val useAcres by viewModel.useAcresUnit.collectAsStateWithLifecycle()
+    val ttsEnabled by viewModel.ttsEnabled.collectAsStateWithLifecycle()
 
     val strings = LocalBhoomiStrings.current
-    val allCrops = viewModel.getCrops()
-    val selectedCropId by viewModel.pathologyCropFilter.collectAsState()
-    val catalog = viewModel.getPathologyCatalog()
+    val lang = LocalAppLanguage.current
+    val crops = remember { viewModel.getCrops() }
 
-    val categories = listOf(
-        "All",
-        "Plantation & Spices",
-        "Commercial & Fruit",
-        "Cereals & Millets",
-        "Pulses & Oilseeds"
-    )
-    var selectedCategory by remember { mutableStateOf("All") }
-    val filteredCrops = remember(allCrops, selectedCategory) {
-        if (selectedCategory == "All") allCrops
-        else allCrops.filter { it.category.equals(selectedCategory, ignoreCase = true) }
+    val activePlot = plots.find { it.id == activePlotId } ?: plots.firstOrNull()
+    val plotAreaHa = activePlot?.areaHectares ?: 1.45
+    val plotName = AgronomicContentLocalizer.normalizePlotName(activePlot?.plotName ?: "Plot-001")
+    val formattedPlotArea = AgronomicContentLocalizer.formatArea(plotAreaHa, useAcres, lang)
+
+    val catalog = remember(selectedCropId) { viewModel.getPathologyCatalog() }
+
+    // Real Android Camera Capture Launcher (Zero-permission TakePicturePreview)
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicturePreview()
+    ) { bitmap ->
+        if (bitmap != null) {
+            viewModel.setCapturedLeafBitmap(bitmap)
+        }
     }
 
-    var symptomInput by remember { mutableStateOf("") }
-    val diagnosticResult by viewModel.diagnosticResult.collectAsState()
+    // Real Android Photo Picker Launcher (Zero-permission PickVisualMedia)
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.setCapturedLeafUri(uri.toString())
+        }
+    }
 
-    val quickSymptomChips = listOf(
-        strings.symptomLeafSpots to "spindle lesions leaf spots rust",
-        strings.symptomYellowing to "yellowing leaves wilt",
-        strings.symptomWilting to "soft rot collar rot quick wilt mahali",
-        strings.symptomStemBorer to "dead hearts stem borer pod borer"
-    )
+    val quickSymptomChips = remember(selectedCropId) {
+        when (selectedCropId) {
+            "crop-arecanut" -> listOf("Nut Shedding (Koleroga)", "Crown Rot", "Spindle Bug", "Yellow Leaf")
+            "crop-coffee" -> listOf("Orange Leaf Rust", "White Stem Borer", "Berry Borer")
+            "crop-pepper" -> listOf("Quick Wilt Collar Rot", "Pollu Beetle", "Yellowing Vines")
+            "crop-cardamom" -> listOf("Capsule Rot (Azhukal)", "Thrips Scarring", "Rhizome Rot")
+            "crop-banana" -> listOf("Yellow Lower Leaves", "Sigatoka Leaf Spot", "Pseudostem Splitting")
+            else -> listOf("Spindle Leaf Lesions", "Neck Rot", "Hopperburn", "Dead Heart", "White Earhead")
+        }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFFBFDF8))
-            .padding(16.dp)
+            .background(Color(0xFFF7F9F7))
             .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .testTag("pathology_screen"),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onNavigateBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.back)
-            }
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = strings.pathology,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = BhoomiGreenPrimary
-                )
-            )
-        }
-
-        SampleDataNotice()
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Symptom Diagnostic Box
+        // 1. Clean "Diagnose Crop Hero" Card (Real Camera / Gallery Upload + Symptom Search)
         Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFBBDEFB))
+            border = BorderStroke(1.dp, Color(0xFFE2E8E2)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFFE1F5FE)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Psychology, contentDescription = null, tint = Color(0xFF0277BD), modifier = Modifier.size(18.dp))
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = strings.symptomMatcherTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = BhoomiGreenPrimary
+                        )
+                        Text(
+                            text = "$plotName ($formattedPlotArea)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = BhoomiTextSecondary
+                        )
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = strings.symptomDiagnosticAssistant,
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                    StatusBadge(
+                        text = AgronomicContentLocalizer.localizeCropName(
+                            crops.find { it.id == selectedCropId }?.cropName ?: "Paddy",
+                            lang
+                        ),
+                        backgroundColor = BhoomiGreenSurface,
+                        contentColor = BhoomiGreenPrimary
                     )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Unified Camera Capture & Gallery Upload CTA Buttons
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        onClick = { cameraLauncher.launch(null) },
+                        colors = ButtonDefaults.buttonColors(containerColor = BhoomiGreenPrimary),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .testTag("capture_leaf_camera_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PhotoCamera,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = strings.scanUploadLeafPhotoBtn,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    FilledTonalButton(
+                        onClick = {
+                            galleryLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = BhoomiGreenSurface,
+                            contentColor = BhoomiGreenPrimary
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .height(44.dp)
+                            .testTag("pick_leaf_gallery_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PhotoLibrary,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                // Captured Leaf Photo Thumbnail Preview Banner
+                if (capturedBitmap != null || capturedUri != null) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = BhoomiGreenSurface,
+                        border = BorderStroke(1.dp, BhoomiGreenPrimary.copy(alpha = 0.3f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                if (capturedBitmap != null) {
+                                    Image(
+                                        bitmap = capturedBitmap!!.asImageBitmap(),
+                                        contentDescription = "Captured Leaf",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                    )
+                                } else {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = BhoomiGreenPrimary,
+                                        modifier = Modifier.size(48.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Default.Image,
+                                                contentDescription = null,
+                                                tint = Color.White
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = strings.capturedLeafPreviewLabel,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = BhoomiGreenPrimary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = capturedUri ?: "Camera Leaf Sample Ready",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = BhoomiTextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            IconButton(onClick = { viewModel.clearCapturedLeafMedia() }) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Clear",
+                                    tint = BhoomiTextSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Symptom Search Field + Match Action
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BhoomiOutlinedTextField(
+                        value = symptomInput,
+                        onValueChange = { viewModel.setDiagnosticSymptomInput(it) },
+                        label = strings.observedSymptomsInputLabel,
+                        leadingIcon = Icons.Default.Search,
+                        modifier = Modifier.weight(1f),
+                        testTag = "symptom_input_field"
+                    )
+                    FilledTonalButton(
+                        onClick = { viewModel.performSymptomDiagnosis() },
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = BhoomiGreenPrimary,
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .height(54.dp)
+                            .testTag("match_symptom_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Troubleshoot,
+                            contentDescription = strings.matchSymptomsBtn
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                BhoomiOutlinedTextField(
-                    value = symptomInput,
-                    onValueChange = {
-                        symptomInput = it
-                        viewModel.setDiagnosticSymptomInput(it)
-                    },
-                    label = { Text(strings.describeSymptomsLabel) },
-                    placeholder = { Text("e.g., soft rot, koleroga nut shedding, spindle lesions") },
-                    trailingIcon = {
-                        IconButton(onClick = { viewModel.performSymptomDiagnosis() }) {
-                            Icon(Icons.Default.Search, contentDescription = strings.search, tint = Color(0xFF0277BD))
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().testTag("diagnostic_symptom_input")
-                )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // Quick-Tap Symptom Chips
-                Text(
-                    text = strings.quickTapSymptomsLabel,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF01579B)
-                    )
-                )
+                // 1-Row Quick Symptom Chips
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    quickSymptomChips.forEach { (chipLabel, symptomQuery) ->
-                        val isSelected = symptomInput.contains(symptomQuery, ignoreCase = true)
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = {
-                                symptomInput = symptomQuery
-                                viewModel.setDiagnosticSymptomInput(symptomQuery)
-                                viewModel.performSymptomDiagnosis()
-                            },
-                            label = { Text(chipLabel, fontSize = 11.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFF0277BD),
-                                selectedLabelColor = Color.White
-                            ),
-                            modifier = Modifier.testTag("symptom_chip_${chipLabel.lowercase().replace(" ", "_")}")
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
-                        onClick = { viewModel.performSymptomDiagnosis() },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0277BD)),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.weight(1f).testTag("diagnose_button")
-                    ) {
-                        Text(strings.analyzeSymptomsBtn, fontSize = 12.sp)
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            symptomInput = "spindle lesions gray center"
-                            viewModel.setDiagnosticSymptomInput("spindle lesions gray center")
-                            viewModel.performSymptomDiagnosis()
-                        },
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(strings.simulateLeafPhotoBtn, fontSize = 11.sp)
+                    quickSymptomChips.forEach { symptom ->
+                        SuggestionChip(
+                            onClick = {
+                                viewModel.setDiagnosticSymptomInput(symptom)
+                                viewModel.performSymptomDiagnosis()
+                            },
+                            label = {
+                                Text(
+                                    text = symptom,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            },
+                            colors = SuggestionChipDefaults.suggestionChipColors(
+                                containerColor = Color(0xFFF3F7F3),
+                                labelColor = BhoomiGreenPrimary
+                            )
+                        )
                     }
                 }
 
-                if (diagnosticResult != null) {
-                    val res = diagnosticResult!!
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Divider(color = Color(0xFFBBDEFB))
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = "Diagnostic Match: ${res.pestOrDiseaseName}",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, color = StatusDue)
-                    )
-                    Text(
-                        text = "Confidence: 87% (AI-assisted identification — confirm with KVK agronomist)",
-                        style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF0277BD), fontWeight = FontWeight.SemiBold)
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "${strings.chemicalTreatmentPlan} ${res.chemicalTreatment}",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp)
-                    )
-                    Text(
-                        text = "${strings.organicTreatmentPlan} ${res.organicTreatment}",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, color = BhoomiGreenPrimary)
+                // Diagnosis Match Result Card
+                diagnosisResult?.let { diag ->
+                    Spacer(modifier = Modifier.height(12.dp))
+                    PathologyDiseaseCard(
+                        item = diag,
+                        plotAreaHa = plotAreaHa,
+                        plotName = plotName,
+                        formattedPlotArea = formattedPlotArea,
+                        ttsEnabled = ttsEnabled,
+                        isPrimaryMatch = true
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Category Filter Row
-        Text(
-            text = strings.cropCategoryLabel,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF33691E)
-            )
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        // 2. Crop Switcher Dropdown + Pinned Crop Filter Chips
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = BorderStroke(1.dp, Color(0xFFE2E8E2)),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            categories.forEach { cat ->
-                val isSelected = cat == selectedCategory
-                FilterChip(
-                    selected = isSelected,
-                    onClick = {
-                        selectedCategory = cat
-                        val nextCrops = if (cat == "All") allCrops else allCrops.filter {
-                            it.category.equals(cat, ignoreCase = true)
-                        }
-                        if (nextCrops.isNotEmpty() && nextCrops.none { it.id == selectedCropId }) {
-                            viewModel.setPathologyCropFilter(nextCrops.first().id)
+            Column(modifier = Modifier.padding(14.dp)) {
+                val cropDropdownOptions = remember(crops, lang) {
+                    listOf(strings.allCropsChip) + crops.map {
+                        "${AgronomicContentLocalizer.localizeCropName(it.cropName, lang)} (${it.cropName})"
+                    }
+                }
+                val currentCropDisplay = remember(selectedCropId, crops, lang) {
+                    val found = crops.find { it.id == selectedCropId }
+                    if (found != null) {
+                        "${AgronomicContentLocalizer.localizeCropName(found.cropName, lang)} (${found.cropName})"
+                    } else {
+                        strings.allCropsChip
+                    }
+                }
+
+                BhoomiDropdownField(
+                    label = strings.pathologyCatalogHeader,
+                    selectedValue = currentCropDisplay,
+                    options = cropDropdownOptions,
+                    onOptionSelected = { chosen ->
+                        if (chosen == strings.allCropsChip) {
+                            viewModel.setPathologyCropFilter(null)
+                        } else {
+                            val matchedCrop = crops.find { chosen.contains(it.cropName, ignoreCase = true) }
+                            viewModel.setPathologyCropFilter(matchedCrop?.id)
                         }
                     },
-                    label = { Text(cat, fontSize = 11.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF1B5E20),
-                        selectedLabelColor = Color.White
-                    )
+                    leadingIcon = Icons.Default.Spa,
+                    modifier = Modifier.fillMaxWidth()
                 )
-            }
-        }
 
-        // Commodity Selector Chips
-        Text(
-            text = "${strings.selectCropFilter} (${filteredCrops.size})",
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            filteredCrops.forEach { crop ->
-                val isSelected = crop.id == selectedCropId
-                FilterChip(
-                    selected = isSelected,
-                    onClick = { viewModel.setPathologyCropFilter(crop.id) },
-                    label = { Text(crop.name, fontSize = 11.5.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = BhoomiGreenPrimary,
-                        selectedLabelColor = Color.White
-                    )
-                )
-            }
-        }
+                Spacer(modifier = Modifier.height(8.dp))
 
-        Text(
-            text = "${strings.pathologicalManagementCatalogHeader} (${catalog.size})",
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
-        )
-
-        catalog.forEach { item ->
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 5.dp)
-                    .border(1.dp, BhoomiCardBorder, RoundedCornerShape(12.dp)),
-                colors = CardDefaults.cardColors(containerColor = BhoomiCardBg),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = item.pestOrDiseaseName,
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF1B1B1B)
-                            ),
-                            modifier = Modifier.weight(1f)
-                        )
-                        Surface(
-                            color = Color(0xFFFFF3E0),
-                            shape = RoundedCornerShape(6.dp)
-                        ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = selectedCropId == null,
+                        onClick = { viewModel.setPathologyCropFilter(null) },
+                        label = {
                             Text(
-                                text = item.pathogenCategory,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = StatusDue
+                                text = strings.allCropsChip,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = BhoomiGreenPrimary,
+                            selectedLabelColor = Color.White
+                        )
+                    )
+                    crops.forEach { c ->
+                        FilterChip(
+                            selected = selectedCropId == c.id,
+                            onClick = { viewModel.setPathologyCropFilter(c.id) },
+                            label = {
+                                Text(
+                                    text = AgronomicContentLocalizer.localizeCropName(c.cropName, lang),
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = BhoomiGreenPrimary,
+                                selectedLabelColor = Color.White
+                            ),
+                            modifier = Modifier.testTag("pathology_crop_chip_${c.id}")
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3. Pathology Catalog Cards with Segmented Tabs & 15L Knapsack Sprayer Dosage
+        catalog.forEach { item ->
+            PathologyDiseaseCard(
+                item = item,
+                plotAreaHa = plotAreaHa,
+                plotName = plotName,
+                formattedPlotArea = formattedPlotArea,
+                ttsEnabled = ttsEnabled,
+                isPrimaryMatch = false
+            )
+        }
+    }
+}
+
+@Composable
+private fun PathologyDiseaseCard(
+    item: PathologyRecord,
+    plotAreaHa: Double,
+    plotName: String,
+    formattedPlotArea: String,
+    ttsEnabled: Boolean,
+    isPrimaryMatch: Boolean
+) {
+    val strings = LocalBhoomiStrings.current
+    val lang = LocalAppLanguage.current
+    var activeTabIndex by remember(item.id) { mutableIntStateOf(1) } // Default to Chemical/Sprayer tab
+
+    val localizedCrop = AgronomicContentLocalizer.localizeCropName(item.cropName, lang)
+    val knapsackGuidance = remember(item.chemicalControl, plotAreaHa, lang) {
+        AgronomicContentLocalizer.scaleSprayForKnapsack15L(item.chemicalControl, plotAreaHa, lang)
+    }
+
+    val isFungalOrBacterial = item.category.contains("Fung", ignoreCase = true) ||
+        item.category.contains("Disease", ignoreCase = true) ||
+        item.category.contains("Bact", ignoreCase = true)
+
+    val speechPayload = remember(item, knapsackGuidance) {
+        "${item.name}. ${item.symptoms}. $knapsackGuidance. ${item.chemicalControl}. ${item.safetyPrecautions}"
+    }
+
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isPrimaryMatch) Color(0xFFF4FAF4) else Color.White
+        ),
+        border = BorderStroke(
+            width = if (isPrimaryMatch) 1.5.dp else 1.dp,
+            color = if (isPrimaryMatch) BhoomiGreenPrimary else Color(0xFFE2E8E2)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            // Card Header with Visual Reference Icon Thumbnail + Title + TTS Button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isFungalOrBacterial) Color(0xFFFFF3E0) else Color(0xFFE8F5E9),
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isFungalOrBacterial) Icons.Default.Coronavirus else Icons.Default.BugReport,
+                                contentDescription = item.category,
+                                tint = if (isFungalOrBacterial) BhoomiEarthBrown else BhoomiGreenPrimary,
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Text(
-                        text = item.visualSymptoms,
-                        style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF444444), fontSize = 11.5.sp)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        if (isPrimaryMatch) {
+                            Text(
+                                text = strings.primaryDiagnosticMatchLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BhoomiGreenPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            text = "$localizedCrop • ${item.name}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = BhoomiTextPrimary
+                        )
+                        Text(
+                            text = "${item.scientificName} • ${item.susceptibleStage}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = BhoomiTextSecondary
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    StatusBadge(
+                        text = item.category,
+                        backgroundColor = if (isFungalOrBacterial) BhoomiWarningAmber.copy(alpha = 0.2f) else BhoomiErrorRed.copy(alpha = 0.14f),
+                        contentColor = if (isFungalOrBacterial) BhoomiEarthDark else BhoomiErrorRed
                     )
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Text(
-                        text = item.criticalStages,
-                        style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF666666), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = strings.preventativeSprayCalendar,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, color = Color(0xFF0277BD))
-                    )
-                    Text(
-                        text = item.preventativeSpray,
-                        style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF333333), fontSize = 11.5.sp)
-                    )
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Text(
-                        text = strings.chemicalTreatmentPlan,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
-                    )
-                    Text(
-                        text = item.chemicalTreatment,
-                        style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF333333), fontSize = 11.5.sp)
-                    )
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Text(
-                        text = strings.organicTreatmentPlan,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, color = BhoomiGreenPrimary)
-                    )
-                    Text(
-                        text = item.organicTreatment,
-                        style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF333333), fontSize = 11.5.sp)
-                    )
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Text(
-                        text = "${strings.safetyPreHarvestIntervals} ${item.safetyPrecautions}",
-                        style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF777777), fontSize = 10.5.sp)
+                    TtsSpeakButton(
+                        textToSpeak = speechPayload,
+                        enabled = ttsEnabled
                     )
                 }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Symptoms Summary
+            Text(
+                text = "${strings.symptomsPrefix}: ${item.symptoms}",
+                style = MaterialTheme.typography.bodySmall,
+                color = BhoomiTextPrimary
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Highlighted 15L Knapsack Sprayer & Plot-Scaled Tank Dosage Box
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = BhoomiGreenSurface,
+                border = BorderStroke(1.dp, BhoomiGreenPrimary.copy(alpha = 0.25f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Opacity,
+                        contentDescription = null,
+                        tint = BhoomiGreenPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = "${strings.knapsack15LPrefix} • $plotName ($formattedPlotArea)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = BhoomiGreenPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = knapsackGuidance,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = BhoomiTextPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Compact Segmented Tabs: Prevent | Chemical | Organic | Safety / PHI
+            val tabs = listOf(
+                strings.tabPrevent,
+                strings.tabChemical,
+                strings.tabOrganic,
+                strings.tabSafetyPhi
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                tabs.forEachIndexed { idx, tabTitle ->
+                    val isSelected = activeTabIndex == idx
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSelected) BhoomiGreenPrimary else Color(0xFFF3F6F3),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { activeTabIndex = idx }
+                    ) {
+                        Text(
+                            text = tabTitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isSelected) Color.White else BhoomiTextSecondary,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .padding(horizontal = 6.dp, vertical = 7.dp)
+                                .wrapContentWidth(Alignment.CenterHorizontally)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Active Tab Content Box
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = Color(0xFFF9FBF9),
+                border = BorderStroke(1.dp, Color(0xFFE8EFE8)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                val contentText = when (activeTabIndex) {
+                    0 -> item.preventiveMeasures
+                    1 -> item.chemicalControl
+                    2 -> item.organicControl
+                    else -> item.safetyPrecautions
+                }
+                val contentColor = when (activeTabIndex) {
+                    1 -> BhoomiGreenPrimary
+                    2 -> BhoomiSuccessGreen
+                    3 -> BhoomiErrorRed
+                    else -> BhoomiTextPrimary
+                }
+                Text(
+                    text = contentText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = contentColor,
+                    fontWeight = if (activeTabIndex == 1) FontWeight.SemiBold else FontWeight.Normal,
+                    modifier = Modifier.padding(12.dp)
+                )
             }
         }
     }

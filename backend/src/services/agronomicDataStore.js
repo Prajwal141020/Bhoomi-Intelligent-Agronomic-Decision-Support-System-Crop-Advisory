@@ -1056,6 +1056,88 @@ const PATHOLOGY_CATALOG = [
   }
 ];
 
+// Normalize all exported datasets in-place so both backend controllers and Android Moshi DTOs receive every expected field
+const cropDurationByCropId = {};
+VARIETIES.forEach(v => {
+  if (!cropDurationByCropId[v.cropId]) {
+    cropDurationByCropId[v.cropId] = v.durationDays || 120;
+  }
+});
+
+CROPS.forEach(c => {
+  c.name = c.name || c.commonName || "Crop";
+  c.scientificName = c.scientificName || c.botanicalName || "";
+  c.defaultDurationDays = c.defaultDurationDays || cropDurationByCropId[c.id] || 120;
+});
+
+VARIETIES.forEach(v => {
+  const parentCrop = CROPS.find(c => c.id === v.cropId);
+  v.cropName = v.cropName || (parentCrop ? parentCrop.commonName : "Crop");
+  v.varietyName = v.varietyName || v.name || "Variety";
+  v.breeder = v.breeder || "ICAR / UAS / KSNUAHS Certified";
+  v.potentialYieldQHa = v.potentialYieldQHa || Number(((v.expectedYieldKgPerHa || 2500) / 100).toFixed(1));
+  v.seasonalSuitability = v.seasonalSuitability || ["Kharif (Monsoon)", "Rabi (Winter)", "Summer (Zaid)", "Perennial (Year-Round)"];
+  v.recommendedZones = v.recommendedZones || v.suitableZones || ["Southern Dry Zone"];
+  v.soilAffinity = v.soilAffinity || v.suitableSoils || ["Red Loamy"];
+  v.resistanceProfile = v.resistanceProfile || v.diseaseResistance || "Tolerant to regional stress";
+  v.commercialViabilityScore = v.commercialViabilityScore || 92;
+});
+
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+MARKET_OBSERVATIONS.forEach(m => {
+  const matchVar = VARIETIES.find(v => v.cropId === m.cropId);
+  m.varietyId = m.varietyId || (matchVar ? matchVar.id : m.cropId);
+  m.marketMandi = m.marketMandi || m.mandiName || "Karnataka APMC";
+  m.modalPriceQuintal = m.modalPriceQuintal !== undefined ? m.modalPriceQuintal : (m.modalPricePerQuintal || 0);
+  m.minPriceQuintal = m.minPriceQuintal !== undefined ? m.minPriceQuintal : (m.minPricePerQuintal || 0);
+  m.maxPriceQuintal = m.maxPriceQuintal !== undefined ? m.maxPriceQuintal : (m.maxPricePerQuintal || 0);
+  m.arrivalVolumeMT = m.arrivalVolumeMT !== undefined ? m.arrivalVolumeMT : (m.arrivalTonnes || 0);
+  m.demandIndex = m.demandIndex || 90;
+  m.seasonalCycle = m.seasonalCycle || "Kharif";
+  if (!m.monthYear) {
+    if (m.date && m.date.includes("-")) {
+      const parts = m.date.split("-");
+      const yr = parts[0] || "2025";
+      const mIdx = Math.max(0, Math.min(11, parseInt(parts[1], 10) - 1));
+      m.monthYear = `${MONTH_NAMES[mIdx]} ${yr}`;
+    } else {
+      m.monthYear = m.date || "Jan 2025";
+    }
+  }
+});
+
+NUTRIENT_SCHEDULES.forEach(n => {
+  const matchVar = VARIETIES.find(v => v.cropId === n.cropId);
+  n.varietyId = n.varietyId || (matchVar ? matchVar.id : n.cropId);
+  const fertLower = (n.fertilizerName || "").toLowerCase();
+  const isPureOrganic = (fertLower.includes("fym") || fertLower.includes("neem") || fertLower.includes("mulch") || fertLower.includes("trichoderma")) &&
+    !fertLower.includes("npk") && !fertLower.includes("urea") && !fertLower.includes("dap") && !fertLower.includes("ssp") && !fertLower.includes("100:") && !fertLower.includes("500:");
+  n.nutrientType = n.nutrientType || (isPureOrganic ? "Organic" : "Chemical");
+  n.growthStage = n.growthStage || n.stageName || "Vegetative / Reproductive Split";
+  n.das = n.das !== undefined ? n.das : (n.dayOffset || 0);
+  n.macronutrientSplit = n.macronutrientSplit || n.fertilizerName || "Balanced NPK + Micronutrients";
+  n.dosage = n.dosage || n.dosagePerHa || "";
+  n.timing = n.timing || `${n.das} DAS`;
+  n.method = n.method || n.applicationMethod || "";
+  n.instructions = n.instructions || `${n.applicationMethod || ""} (${n.safetyPrecaution || ""})`.trim();
+});
+
+PATHOLOGY_CATALOG.forEach(p => {
+  p.pestOrDiseaseName = p.pestOrDiseaseName || p.conditionName || "Crop Pathology";
+  p.pathogenCategory = p.pathogenCategory || (
+    p.type === "PEST" ? "Insect Pest" :
+    p.type === "DEFICIENCY" ? "Physiological / Deficiency" :
+    p.type === "BACTERIAL" ? "Bacterial" :
+    p.type === "VIRAL" ? "Viral" : "Fungal"
+  );
+  p.visualSymptoms = p.visualSymptoms || (Array.isArray(p.symptoms) ? p.symptoms.join(", ") : "");
+  p.criticalStages = p.criticalStages || p.affectedPart || "Vegetative to Reproductive Stage";
+  p.preventativeSpray = p.preventativeSpray || p.organicRemedy || "";
+  p.chemicalTreatment = p.chemicalTreatment || p.chemicalRemedy || "";
+  p.organicTreatment = p.organicTreatment || p.organicRemedy || "";
+  p.safetyPrecautions = p.safetyPrecautions || "Observe recommended Pre-Harvest Interval (PHI), wear protective mask/gloves, and avoid spraying against high wind.";
+});
+
 function generateBlueprintStages(cropId, varietyId, sowingDateIso) {
   const variety = VARIETIES.find(v => v.id === varietyId) || VARIETIES[0];
   const crop = CROPS.find(c => c.id === (cropId || variety.cropId)) || CROPS[0];
@@ -1067,8 +1149,9 @@ function generateBlueprintStages(cropId, varietyId, sowingDateIso) {
   return [
     {
       stageName: "Stage 1: Land Prep, Raised-Bed / Trench Layout & Seed Treatment",
+      category: "Soil & Layout",
       daysFromSowingStart: 0,
-      daysFromSowingEnd: 15,
+      daysFromSowingEnd: 10,
       keyActivities: [
         `Prepare soil & layout for ${crop.commonName} (${variety.name}) at ${variety.recommendedSpacingCm}.`,
         `Seed/Planting Requirement: ${variety.seedRateKgPerHa > 0 ? variety.seedRateKgPerHa + " kg/ha" : "Certified disease-free suckers/grafts/seedlings"} treated with Trichoderma harzianum (10g/kg).`,
@@ -1077,37 +1160,76 @@ function generateBlueprintStages(cropId, varietyId, sowingDateIso) {
       irrigationAdvice: `Establish ${variety.recommendedIrrigationMethod || "drip/furrow layout"} (${variety.waterRequirementMm || 800} mm seasonal budget).`
     },
     {
-      stageName: "Stage 2: Early Establishment & Companion Intercrop Sowing",
-      daysFromSowingStart: 16,
-      daysFromSowingEnd: Math.round(totalDays * 0.35),
+      stageName: "Stage 2: Basal Nutrition & Companion Intercrop Sowing",
+      category: "Planting & Intercropping",
+      daysFromSowingStart: 11,
+      daysFromSowingEnd: Math.round(totalDays * 0.2),
       keyActivities: [
-        `Gap filling within 12–15 days and establish companion intercrops (${(variety.companionCropsList && variety.companionCropsList[0]) || "inter-row legume/spice tier"}).`,
-        "First weeding, mulching, and Split-1 top-dressing / fertigation.",
-        "Install pheromone / sticky traps and inspect collar zone for early damping-off or soft rot."
+        `Establish main crop and sow companion intercrops (${(variety.companionCropsList && variety.companionCropsList[0]) || "inter-row legume/spice tier"}).`,
+        "Apply full basal Phosphorus, Potash, and bio-enriched organic mulch.",
+        "Ensure perimeter drainage channels are open to prevent collar waterlogging."
+      ],
+      irrigationAdvice: "Apply light life-saving irrigation immediately after planting for uniform root establishment."
+    },
+    {
+      stageName: "Stage 3: Early Establishment, Gap Filling & Mulching",
+      category: "Vegetative Care",
+      daysFromSowingStart: Math.round(totalDays * 0.2) + 1,
+      daysFromSowingEnd: Math.round(totalDays * 0.38),
+      keyActivities: [
+        "Complete gap filling within 15–20 days to maintain 100% plant population.",
+        "First inter-cultivation, earthing-up, and green leaf / dry residue mulching (10–12 t/ha).",
+        "Apply Split-1 Nitrogen top-dressing / weekly drip fertigation."
       ],
       irrigationAdvice: `Maintain optimal root-zone moisture (${variety.waterRequirement} water regime); ensure zero water stagnation in trenches.`
     },
     {
-      stageName: "Stage 3: Grand Growth, Flowering / Spike / Rhizome Bulking",
-      daysFromSowingStart: Math.round(totalDays * 0.35) + 1,
+      stageName: "Stage 4: Prophylactic Bio-Shield & Pest Trap Deployment",
+      category: "Plant Protection",
+      daysFromSowingStart: Math.round(totalDays * 0.38) + 1,
+      daysFromSowingEnd: Math.round(totalDays * 0.55),
+      keyActivities: [
+        "Install pheromone traps (15–25/ha), yellow/blue sticky traps, and bird perches.",
+        `Prophylactic protection: ${variety.diseaseResistance}.`,
+        "Inspect collar, lower leaves, and rhizome/root zone for early fungal or pest incidence."
+      ],
+      irrigationAdvice: "Avoid overhead sprinkler irrigation during humid evenings to minimize foliar fungal spore germination."
+    },
+    {
+      stageName: "Stage 5: Grand Growth, Flowering / Spike / Rhizome Bulking",
+      category: "Reproductive Nutrition",
+      daysFromSowingStart: Math.round(totalDays * 0.55) + 1,
       daysFromSowingEnd: Math.round(totalDays * 0.75),
       keyActivities: [
-        "Critical reproductive / bulking stage: apply Split-2 Potash & Micronutrient booster (Zinc + Boron).",
-        `Harvest short-duration companion tier if mature and incorporate legume haulms as green mulch.`,
-        `Prophylactic disease protection (${variety.diseaseResistance}).`
+        "Critical reproductive / bulking stage: apply Split-2 Potash & Micronutrient booster (Zinc + Boron + Calcium).",
+        "Harvest short-duration companion pulse/vegetable tier if mature and incorporate legume haulms as in-situ green manure.",
+        "Provide staking / propping / shade regulation where required."
       ],
       irrigationAdvice: "Most critical moisture-sensitive stage; moisture stress here reduces yield by 25–40%. Irrigate on schedule."
     },
     {
-      stageName: "Stage 4: Maturity, Grading & APMC / Multi-Tier Harvest",
+      stageName: "Stage 6: Pre-Harvest Curing, Quality Enhancement & Pod/Berry Filling",
+      category: "Maturation",
       daysFromSowingStart: Math.round(totalDays * 0.75) + 1,
+      daysFromSowingEnd: Math.round(totalDays * 0.9),
+      keyActivities: [
+        "Foliar spray 2% Potassium Sulphate (SOP) / 13:0:45 for uniform grain/berry/rhizome filling and shine.",
+        "Monitor APMC modal vs max price trends to plan staggered harvest and grading.",
+        "Stop synthetic pesticide applications to strictly respect Pre-Harvest Interval (PHI)."
+      ],
+      irrigationAdvice: "Gradually taper irrigation frequency 12–15 days prior to annual harvest for uniform physiological maturity."
+    },
+    {
+      stageName: "Stage 7: Physiological Harvest, Grading & Multi-Tier APMC Realization",
+      category: "Harvest & Marketing",
+      daysFromSowingStart: Math.round(totalDays * 0.9) + 1,
       daysFromSowingEnd: totalDays,
       keyActivities: [
         `Harvest ${variety.name} at physiological maturity (expected solo base yield: ${variety.expectedYieldKgPerHa} kg/ha).`,
         `Realize combined solo + intercrop net revenue target of ₹${(variety.totalSystemNetIncomePerHa || 150000).toLocaleString("en-IN")}/ha (+${variety.revenueUpliftPercent || 35}% over monocrop).`,
         "Clean, grade by moisture/size standards, and check live APMC Modal vs Min-Max spread before sale."
       ],
-      irrigationAdvice: "Withhold or taper irrigation 12–15 days prior to annual harvest for uniform curing and shelf life."
+      irrigationAdvice: "Keep harvested produce dry and well-ventilated during curing and packaging."
     }
   ];
 }
@@ -1117,10 +1239,10 @@ function generateCultivationBlueprint(plotId, varietyId, sowingDate) {
   const crop = CROPS.find(c => c.id === variety.cropId) || CROPS[0];
   const stages = generateBlueprintStages(variety.cropId, variety.id, sowingDate);
   const tasks = stages.map((st, idx) => ({
-    id: `bp-${variety.id}-stage-${idx + 1}`,
+    id: `bp-${plotId}-${variety.id}-stage-${idx + 1}`,
     stageOrder: idx + 1,
     stageName: st.stageName,
-    category: "Agronomic & Intercrop Execution",
+    category: st.category || "Agronomic & Intercrop Execution",
     taskTitle: st.stageName,
     description: st.keyActivities.join(" • "),
     das: st.daysFromSowingStart,

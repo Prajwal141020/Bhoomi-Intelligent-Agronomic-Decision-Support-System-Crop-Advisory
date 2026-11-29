@@ -1,205 +1,208 @@
 package com.example.ui.screens
 
-import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Assignment
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Science
-import androidx.compose.material.icons.filled.Send
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.TrendingUp
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.remote.ApiConnectionState
 import com.example.data.remote.NetworkClient
 import com.example.ui.components.BhoomiOutlinedTextField
-import com.example.ui.components.SampleDataNotice
+import com.example.ui.components.SectionHeader
+import com.example.ui.components.StatusBadge
+import com.example.ui.localization.AgronomicContentLocalizer
 import com.example.ui.localization.AppLanguage
+import com.example.ui.localization.LocalAppLanguage
 import com.example.ui.localization.LocalBhoomiStrings
-import com.example.ui.theme.BhoomiCardBg
-import com.example.ui.theme.BhoomiCardBorder
-import com.example.ui.theme.BhoomiGreenPrimary
-import com.example.ui.theme.BhoomiHarvestGold
-import com.example.ui.theme.StatusDue
+import com.example.ui.navigation.Screen
+import com.example.ui.theme.*
 import com.example.ui.viewmodel.BhoomiViewModel
 
 @Composable
 fun NotificationsScreen(
-    viewModel: BhoomiViewModel,
-    onNavigateBack: () -> Unit,
-    onNavigateToRoute: (String) -> Unit
+    viewModel: BhoomiViewModel
 ) {
-    BackHandler { onNavigateBack() }
+    val notifications by viewModel.notifications.collectAsStateWithLifecycle()
+    val plots by viewModel.plots.collectAsStateWithLifecycle()
+    val activePlotId by viewModel.activePlotId.collectAsStateWithLifecycle()
+    val useAcres by viewModel.useAcresUnit.collectAsStateWithLifecycle()
 
     val strings = LocalBhoomiStrings.current
-    val notifications by viewModel.notifications.collectAsState()
+    val lang = LocalAppLanguage.current
+    val activePlot = plots.find { it.id == activePlotId } ?: plots.firstOrNull()
+    val plotAreaHa = activePlot?.areaHectares ?: 1.45
+    val plotName = AgronomicContentLocalizer.normalizePlotName(activePlot?.plotName ?: "Plot-001")
+    val formattedArea = AgronomicContentLocalizer.formatArea(plotAreaHa, useAcres, lang)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFFBFDF8))
-            .padding(16.dp)
+            .background(Color(0xFFF7F9F7))
             .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+            .testTag("notifications_screen"),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onNavigateBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.back)
+        SectionHeader(
+            title = strings.notificationsScreenTitle,
+            subtitle = "$plotName ($formattedArea) • ${strings.notificationsScreenSub}",
+            icon = Icons.Default.NotificationsActive,
+            onBackClick = { viewModel.navigateBack() }
+        )
+
+        notifications.forEach { item ->
+            val scaledDosageHint = remember(item.id, plotAreaHa, useAcres, lang) {
+                when {
+                    item.category.equals("Nutrient", ignoreCase = true) ||
+                        item.message.contains("Urea", ignoreCase = true) -> {
+                        AgronomicContentLocalizer.scaleDosageForPlot(
+                            rawDosage = "65 kg/ha Urea",
+                            areaHa = plotAreaHa,
+                            useAcres = useAcres,
+                            plotName = plotName,
+                            lang = lang
+                        )
+                    }
+                    item.category.equals("Pathology", ignoreCase = true) ||
+                        item.message.contains("Blast", ignoreCase = true) -> {
+                        AgronomicContentLocalizer.scaleSprayForKnapsack15L(
+                            rawTreatment = "Tricyclazole 75 WP @ 0.6 g/L",
+                            areaHa = plotAreaHa,
+                            lang = lang
+                        )
+                    }
+                    else -> null
+                }
             }
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = strings.advisoryAlerts,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = BhoomiGreenPrimary
-                )
-            )
-        }
 
-        SampleDataNotice()
+            val targetScreen = when {
+                item.category.equals("Nutrient", ignoreCase = true) -> Screen.NutrientSchedule
+                item.category.equals("Market", ignoreCase = true) -> Screen.MarketAnalysis
+                item.category.equals("Pathology", ignoreCase = true) -> Screen.Pathology
+                else -> Screen.CultivationBlueprint
+            }
 
-        Spacer(modifier = Modifier.height(10.dp))
-
-        if (notifications.isEmpty()) {
-            Box(
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (item.isRead) Color(0xFFF9FBF9) else Color.White
+                ),
+                border = BorderStroke(
+                    width = if (item.isRead) 1.dp else 1.5.dp,
+                    color = if (item.isRead) Color(0xFFE2E8E2) else BhoomiWarningAmber
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(32.dp),
-                contentAlignment = Alignment.Center
+                    .clickable {
+                        viewModel.markNotificationRead(item.id)
+                        viewModel.navigateTo(targetScreen)
+                    }
             ) {
-                Text(strings.noAdvisoryAlerts, color = Color.Gray)
-            }
-        } else {
-            notifications.forEach { notif ->
-                val icon = when (notif.category) {
-                    "Nutrient Schedule" -> Icons.Default.Science
-                    "Pathology Alert" -> Icons.Default.Warning
-                    "Market Intelligence" -> Icons.Default.TrendingUp
-                    else -> Icons.Default.Assignment
-                }
-                val iconTint = when (notif.category) {
-                    "Nutrient Schedule" -> BhoomiGreenPrimary
-                    "Pathology Alert" -> StatusDue
-                    "Market Intelligence" -> BhoomiHarvestGold
-                    else -> Color(0xFF0277BD)
-                }
-
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 5.dp)
-                        .clickable {
-                            viewModel.markNotificationRead(notif.id)
-                            onNavigateToRoute(notif.actionRoute)
-                        }
-                        .border(
-                            1.dp,
-                            if (notif.isRead) BhoomiCardBorder else BhoomiGreenPrimary.copy(alpha = 0.5f),
-                            RoundedCornerShape(12.dp)
-                        ),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (notif.isRead) BhoomiCardBg else Color(0xFFF1F8E9)
-                    ),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.Top
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(iconTint.copy(alpha = 0.15f)),
-                            contentAlignment = Alignment.Center
+                        StatusBadge(
+                            text = item.category,
+                            backgroundColor = BhoomiGreenSurface,
+                            contentColor = BhoomiGreenPrimary
+                        )
+                        Text(
+                            text = AgronomicContentLocalizer.formatFriendlyDate(item.dateLabel),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = BhoomiTextSecondary
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = BhoomiTextPrimary
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = item.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = BhoomiTextSecondary
+                    )
+
+                    if (scaledDosageHint != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = BhoomiGreenSurface,
+                            border = BorderStroke(1.dp, BhoomiGreenPrimary.copy(alpha = 0.25f)),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(18.dp))
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = notif.title,
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontWeight = if (notif.isRead) FontWeight.SemiBold else FontWeight.Bold,
-                                        color = Color(0xFF1B1B1B)
-                                    )
-                                )
-                                if (!notif.isRead) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(BhoomiGreenPrimary)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = notif.message,
-                                style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF555555), fontSize = 11.5.sp)
+                                text = scaledDosageHint,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BhoomiGreenPrimary,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${strings.openScheduleLink} →",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = BhoomiGreenPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (!item.isRead) {
+                            FilledTonalButton(
+                                onClick = { viewModel.markNotificationRead(item.id) },
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = BhoomiGreenSurface,
+                                    contentColor = BhoomiGreenPrimary
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                modifier = Modifier.height(32.dp)
                             ) {
-                                Text(text = notif.category, style = MaterialTheme.typography.labelSmall.copy(color = iconTint, fontWeight = FontWeight.Bold))
-                                Text(text = notif.createdAt, style = MaterialTheme.typography.labelSmall.copy(color = Color(0xFF888888)))
+                                Icon(
+                                    imageVector = Icons.Default.Done,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = strings.markDoneBtn,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
+                        } else {
+                            StatusBadge(
+                                text = "${strings.completedStatusBtn} ✓",
+                                backgroundColor = BhoomiSuccessGreen.copy(alpha = 0.14f),
+                                contentColor = BhoomiSuccessGreen
+                            )
                         }
                     }
                 }
@@ -209,105 +212,442 @@ fun NotificationsScreen(
 }
 
 @Composable
-fun SettingsScreen(
-    viewModel: BhoomiViewModel,
-    onNavigateBack: () -> Unit
+fun BharatVistaarScreen(
+    viewModel: BhoomiViewModel
 ) {
-    BackHandler { onNavigateBack() }
-
+    val draftText by viewModel.bharatVistaarDraftText.collectAsStateWithLifecycle()
+    val responsePreview by viewModel.bharatVistaarResponsePreview.collectAsStateWithLifecycle()
     val strings = LocalBhoomiStrings.current
-    val currentLanguage by viewModel.currentLanguage.collectAsState()
-    var serverUrl by remember { mutableStateOf(NetworkClient.getCurrentBaseUrl()) }
-    val connectionState by viewModel.apiConnectionState.collectAsState()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFFBFDF8))
-            .padding(16.dp)
+            .background(Color(0xFFF7F9F7))
             .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+            .testTag("bharat_vistaar_screen"),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onNavigateBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.back)
-            }
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = strings.settings,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = BhoomiGreenPrimary
+        SectionHeader(
+            title = strings.askBhoomiVoiceCardTitle,
+            subtitle = strings.askBhoomiVoiceCardSub,
+            icon = Icons.Default.RecordVoiceOver,
+            onBackClick = { viewModel.navigateBack() }
+        )
+
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = BhoomiGreenPrimary),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                StatusBadge(
+                    text = strings.bharatVistaarGatewayStatus,
+                    backgroundColor = BhoomiGoldAccent,
+                    contentColor = BhoomiTextPrimary
                 )
-            )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = strings.askBhoomiVoiceCardTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = strings.askBhoomiVoiceCardSub,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.9f)
+                )
+            }
         }
 
-        SampleDataNotice()
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Live Application Language Selector Card
         Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("settings_language_card"),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = BhoomiCardBg),
-            border = androidx.compose.foundation.BorderStroke(1.dp, BhoomiCardBorder)
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = BorderStroke(1.dp, Color(0xFFE2E8E2)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = strings.stageAgronomicQueryTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = BhoomiTextPrimary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = strings.stageAgronomicQuerySub,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = BhoomiTextSecondary
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                BhoomiOutlinedTextField(
+                    value = draftText,
+                    onValueChange = { viewModel.setBharatVistaarDraftText(it) },
+                    label = strings.enterCropSoilDiseaseQueryLabel,
+                    leadingIcon = Icons.Default.Mic,
+                    modifier = Modifier.fillMaxWidth(),
+                    testTag = "vistaar_query_input"
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Button(
+                    onClick = { viewModel.submitBharatVistaarQueryDraft() },
+                    colors = ButtonDefaults.buttonColors(containerColor = BhoomiGreenPrimary),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                        .testTag("vistaar_submit_btn")
+                ) {
+                    Text(strings.testGatewayPayloadStagingBtn, fontWeight = FontWeight.Bold)
+                }
+
+                responsePreview?.let { resp ->
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Surface(
+                        color = BhoomiGreenSurface,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = resp,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = BhoomiTextPrimary,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    viewModel: BhoomiViewModel
+) {
+    val connectionState by viewModel.apiConnectionState.collectAsStateWithLifecycle()
+    val currentLanguage by viewModel.currentLanguage.collectAsStateWithLifecycle()
+    val useAcres by viewModel.useAcresUnit.collectAsStateWithLifecycle()
+    val usePerKg by viewModel.usePerKgPriceUnit.collectAsStateWithLifecycle()
+    val ttsEnabled by viewModel.ttsEnabled.collectAsStateWithLifecycle()
+    val lastSynced by viewModel.lastSyncedTimestamp.collectAsStateWithLifecycle()
+
+    val strings = LocalBhoomiStrings.current
+    var endpointUrl by remember { mutableStateOf(NetworkClient.getCurrentBaseUrl()) }
+    var versionTapCount by remember { mutableIntStateOf(0) }
+    var showDeveloperDialog by remember { mutableStateOf(false) }
+
+    if (showDeveloperDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeveloperDialog = false },
+            title = {
+                Text(
+                    text = strings.developerOptionsTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = strings.restfulBackendEndpointTitle,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = BhoomiGreenPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                    BhoomiOutlinedTextField(
+                        value = endpointUrl,
+                        onValueChange = { endpointUrl = it },
+                        label = strings.nodeExpressApiBaseUrlLabel,
+                        leadingIcon = Icons.Default.Dns,
+                        modifier = Modifier.fillMaxWidth(),
+                        testTag = "api_url_input"
+                    )
+                    Text(
+                        text = "${strings.techStackArchitecture}: ${strings.techStackArchitectureVal}\n" +
+                            "${strings.techStackLocalPersistence}: ${strings.techStackLocalPersistenceVal}\n" +
+                            "${strings.techStackRemoteBackend}: ${strings.techStackRemoteBackendVal}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = BhoomiTextSecondary
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.updateApiBaseUrl(endpointUrl)
+                        showDeveloperDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = BhoomiGreenPrimary)
+                ) {
+                    Text(strings.applyTestConnectionBtn)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeveloperDialog = false }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF7F9F7))
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp)
+            .testTag("settings_screen"),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        SectionHeader(
+            title = strings.settingsScreenTitle,
+            subtitle = strings.settingsScreenSub,
+            icon = Icons.Default.Settings,
+            onBackClick = { viewModel.navigateBack() }
+        )
+
+        // 1. Language Switcher Card (English / ಕನ್ನಡ / हिन्दी)
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = BorderStroke(1.dp, Color(0xFFE2E8E2)),
+            modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Default.Language,
-                        contentDescription = strings.language,
-                        tint = BhoomiGreenPrimary,
-                        modifier = Modifier.size(20.dp)
+                        imageVector = Icons.Default.Translate,
+                        contentDescription = null,
+                        tint = BhoomiGreenPrimary
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = strings.selectLanguage,
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                        text = strings.languageSettingsTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = BhoomiTextPrimary
                     )
                 }
-
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = strings.languageSettingsSub,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = BhoomiTextSecondary
+                )
                 Spacer(modifier = Modifier.height(10.dp))
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    AppLanguage.values().forEach { lang ->
-                        val isSelected = currentLanguage == lang
+                    AppLanguage.entries.forEach { langOption ->
+                        val isSelected = currentLanguage == langOption
                         FilterChip(
                             selected = isSelected,
-                            onClick = { viewModel.setLanguage(lang) },
+                            onClick = { viewModel.setLanguage(langOption) },
                             label = {
                                 Text(
-                                    text = "${lang.nativeName} (${lang.displayName})",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    text = langOption.nativeLabel,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = BhoomiGreenPrimary,
                                 selectedLabelColor = Color.White
                             ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("settings_lang_${lang.code}")
+                            modifier = Modifier.testTag("settings_lang_${langOption.code}")
                         )
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Backend Connection Settings
+        // 2. Farmer Unit Preferences Card (Area: Hectares vs Acres | Price: ₹/Quintal vs ₹/kg)
         Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = BhoomiCardBg),
-            border = androidx.compose.foundation.BorderStroke(1.dp, BhoomiCardBorder)
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = BorderStroke(1.dp, Color(0xFFE2E8E2)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Straighten,
+                        contentDescription = null,
+                        tint = BhoomiGreenPrimary
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = strings.unitPreferencesTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = BhoomiTextPrimary
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = strings.unitPreferencesSub,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = BhoomiTextSecondary
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = strings.areaUnitLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = BhoomiTextPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = !useAcres,
+                        onClick = { viewModel.setUseAcresUnit(false) },
+                        label = {
+                            Text(
+                                text = strings.hectaresUnitOption,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = BhoomiGreenPrimary,
+                            selectedLabelColor = Color.White
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = useAcres,
+                        onClick = { viewModel.setUseAcresUnit(true) },
+                        label = {
+                            Text(
+                                text = strings.acresUnitOption,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = BhoomiGreenPrimary,
+                            selectedLabelColor = Color.White
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text(
+                    text = strings.priceUnitLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = BhoomiTextPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = !usePerKg,
+                        onClick = { viewModel.setUsePerKgPriceUnit(false) },
+                        label = {
+                            Text(
+                                text = strings.perQuintalOption,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = BhoomiGreenPrimary,
+                            selectedLabelColor = Color.White
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = usePerKg,
+                        onClick = { viewModel.setUsePerKgPriceUnit(true) },
+                        label = {
+                            Text(
+                                text = strings.perKgOption,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = BhoomiGreenPrimary,
+                            selectedLabelColor = Color.White
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // 3. Voice Read-Aloud (TTS) Accessibility Toggle Card
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = BorderStroke(1.dp, Color(0xFFE2E8E2)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                        contentDescription = null,
+                        tint = BhoomiGreenPrimary
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = strings.voiceReadAloudTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = BhoomiTextPrimary
+                        )
+                        Text(
+                            text = strings.voiceReadAloudSub,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = BhoomiTextSecondary
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Switch(
+                    checked = ttsEnabled,
+                    onCheckedChange = { viewModel.setTtsEnabled(it) },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = BhoomiGreenPrimary
+                    )
+                )
+            }
+        }
+
+        // 4. Offline Data & Cloud Sync Card
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = BorderStroke(1.dp, Color(0xFFE2E8E2)),
+            modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Row(
@@ -317,286 +657,96 @@ fun SettingsScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = when (connectionState) {
-                                ApiConnectionState.CONNECTED -> Icons.Default.CloudDone
-                                ApiConnectionState.CONNECTING -> Icons.Default.Sync
-                                else -> Icons.Default.CloudOff
-                            },
+                            imageVector = Icons.Default.CloudSync,
                             contentDescription = null,
-                            tint = when (connectionState) {
-                                ApiConnectionState.CONNECTED -> Color(0xFF2E7D32)
-                                ApiConnectionState.CONNECTING -> Color(0xFF1565C0)
-                                else -> Color(0xFFE65100)
-                            }
+                            tint = BhoomiGreenPrimary
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = strings.restfulBackendEndpoint,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                        )
-                    }
-
-                    // Live Status Chip
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = when (connectionState) {
-                                ApiConnectionState.CONNECTED -> Color(0xFFE8F5E9)
-                                ApiConnectionState.CONNECTING -> Color(0xFFE3F2FD)
-                                else -> Color(0xFFFFF3E0)
-                            }
-                        )
-                    ) {
-                        Text(
-                            text = when (connectionState) {
-                                ApiConnectionState.CONNECTED -> strings.apiConnectedPhase1
-                                ApiConnectionState.CONNECTING -> strings.apiConnectingPhase1
-                                else -> strings.apiOfflineLocalData
-                            },
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = when (connectionState) {
-                                    ApiConnectionState.CONNECTED -> Color(0xFF2E7D32)
-                                    ApiConnectionState.CONNECTING -> Color(0xFF1565C0)
-                                    else -> Color(0xFFE65100)
-                                },
-                                fontWeight = FontWeight.Bold
-                            ),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                BhoomiOutlinedTextField(
-                    value = serverUrl,
-                    onValueChange = {
-                        serverUrl = it
-                        NetworkClient.updateBaseUrl(it)
-                    },
-                    label = { Text(strings.cloudApiHostBaseUrl) },
-                    supportingText = { Text("Standard Android Emulator host: http://10.0.2.2:5000/") },
-                    modifier = Modifier.fillMaxWidth().testTag("server_url_input")
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            viewModel.updateApiBaseUrl(serverUrl)
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = BhoomiGreenPrimary),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.weight(1f).testTag("test_connection_button")
-                    ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(strings.testConnectionBtn)
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            serverUrl = "http://10.0.2.2:5000/"
-                            viewModel.updateApiBaseUrl("http://10.0.2.2:5000/")
-                        },
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text("Default 10.0.2.2", fontSize = 12.sp)
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // System Specifications
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = BhoomiCardBg),
-            border = androidx.compose.foundation.BorderStroke(1.dp, BhoomiCardBorder)
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = strings.bhoomiTechStackSpecs,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text("• Mobile Frontend: Native Kotlin, Jetpack Compose, Material 3", style = MaterialTheme.typography.bodySmall)
-                Text("• Local Persistence: Room Database with KSP & Flow", style = MaterialTheme.typography.bodySmall)
-                Text("• Network Layer: Retrofit 2 & OkHttp 4 Transport", style = MaterialTheme.typography.bodySmall)
-                Text("• Cloud Backend: Node.js / Express.js RESTful Services", style = MaterialTheme.typography.bodySmall)
-                Text("• Database Architecture: PostgreSQL 14+ Relational Modeling", style = MaterialTheme.typography.bodySmall)
-                Text("• Security: JWT Session Tokens & Encrypted Transmission", style = MaterialTheme.typography.bodySmall)
-                Text("• AI Integration: Sovereign Bharat-VISTAAR AI (Phase-II Staging)", style = MaterialTheme.typography.bodySmall)
-            }
-        }
-    }
-}
-
-@Composable
-fun BharatVistaarScreen(
-    viewModel: BhoomiViewModel,
-    onNavigateBack: () -> Unit
-) {
-    BackHandler { onNavigateBack() }
-
-    val strings = LocalBhoomiStrings.current
-    val info = viewModel.getBharatVistaarInfo()
-    val draftText by viewModel.bharatVistaarDraftText.collectAsState()
-    val previewResponse by viewModel.bharatVistaarResponsePreview.collectAsState()
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFFFBFDF8))
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState())
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onNavigateBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.back)
-            }
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = strings.bharatVistaar,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF01579B)
-                )
-            )
-        }
-
-        // Prominent Phase-II Notice Badge
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-            color = Color(0xFFE1F5FE),
-            shape = RoundedCornerShape(10.dp),
-            border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFF0288D1))
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFF0288D1), modifier = Modifier.size(20.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = strings.bharatVistaarBannerTitle,
-                        style = MaterialTheme.typography.titleSmall.copy(
+                            text = strings.offlineSyncCardTitle,
+                            style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF01579B)
+                            color = BhoomiTextPrimary
                         )
+                    }
+                    StatusBadge(
+                        text = if (connectionState == ApiConnectionState.CONNECTED) strings.cloudSyncActive else strings.offlineReadyStatus,
+                        backgroundColor = if (connectionState == ApiConnectionState.CONNECTED) BhoomiSuccessGreen.copy(alpha = 0.15f) else BhoomiWarningAmber.copy(alpha = 0.2f),
+                        contentColor = if (connectionState == ApiConnectionState.CONNECTED) BhoomiSuccessGreen else BhoomiEarthDark
                     )
                 }
+
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = info.operationalNotice,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        color = Color(0xFF0277BD),
-                        fontSize = 11.5.sp,
-                        lineHeight = 16.sp
-                    )
+                    text = strings.offlineSyncCardSub,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = BhoomiTextSecondary
                 )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Planned Capabilities Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = BhoomiCardBg),
-            border = androidx.compose.foundation.BorderStroke(1.dp, BhoomiCardBorder)
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Phase-II Public Digital Infrastructure Capabilities",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                    text = "${strings.lastSyncedPrefix}: $lastSynced",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = BhoomiGreenPrimary,
+                    fontWeight = FontWeight.SemiBold
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                info.plannedCapabilities.forEach { cap ->
-                    Row(
-                        modifier = Modifier.padding(vertical = 3.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Icon(Icons.Default.Check, contentDescription = null, tint = Color(0xFF0277BD), modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = cap, style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF333333), fontSize = 11.5.sp))
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // Architectural Query Adapter Staging Simulation
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF81D4FA))
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = "Agronomic Query Adapter Staging (Design Review)",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, color = Color(0xFF01579B))
-                )
-                Text(
-                    text = "Test query serialization into sovereign Agri-Stack payload schemas.",
-                    style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF777777), fontSize = 11.sp)
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                BhoomiOutlinedTextField(
-                    value = draftText,
-                    onValueChange = { viewModel.setBharatVistaarDraftText(it) },
-                    label = { Text("Type field inquiry (or regional dialect query)") },
-                    placeholder = { Text("e.g., How to handle leaf folder in MTU-1010 under cloudy weather?") },
-                    trailingIcon = {
-                        IconButton(onClick = {}) {
-                            Icon(Icons.Default.Mic, contentDescription = "Voice Input Staging", tint = Color(0xFF0277BD))
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().testTag("bharat_vistaar_input")
-                )
-
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Button(
-                    onClick = { viewModel.submitBharatVistaarQueryDraft() },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0277BD)),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth().testTag("submit_bharat_vistaar_query_button")
+                    onClick = { viewModel.checkBackendHealth() },
+                    colors = ButtonDefaults.buttonColors(containerColor = BhoomiGreenPrimary),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .testTag("test_api_connection_btn")
                 ) {
-                    Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(14.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Submit Query to Phase-II Adapter Queue", fontSize = 12.sp)
+                    Icon(
+                        imageVector = Icons.Default.Sync,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = strings.syncNowBtn,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
+            }
+        }
 
-                if (previewResponse != null) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Surface(
-                        color = Color(0xFFF1F8FE),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = previewResponse!!,
-                            modifier = Modifier.padding(12.dp),
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = Color(0xFF01579B),
-                                fontSize = 11.5.sp,
-                                lineHeight = 16.sp
-                            )
-                        )
+        // 5. App Version Footer (Tap 5 times to unlock Developer Options)
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = Color.Transparent,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    versionTapCount += 1
+                    if (versionTapCount >= 5) {
+                        versionTapCount = 0
+                        showDeveloperDialog = true
                     }
                 }
+                .testTag("developer_options_version_trigger")
+        ) {
+            Column(
+                modifier = Modifier.padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "${strings.appTitle} • ${strings.appSubtitle}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = BhoomiTextSecondary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = strings.appVersionTapHint,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = BhoomiTextSecondary.copy(alpha = 0.75f)
+                )
             }
         }
     }

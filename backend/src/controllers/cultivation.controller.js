@@ -59,25 +59,46 @@ const getBlueprintByPlot = async (req, res, next) => {
 
 const updateTaskStatus = async (req, res, next) => {
   try {
-    const { blueprintId, taskIndex, status, cultivatorNotes } = req.body;
+    const { blueprintId, plotId, taskIndex, stageOrder, status, cultivatorNotes } = req.body;
 
-    const blueprint = activeBlueprints.find(b => b.blueprintId === blueprintId) || activeBlueprints[0];
-    if (!blueprint || !blueprint.tasks[taskIndex]) {
+    let blueprint = null;
+    if (plotId) {
+      blueprint = activeBlueprints.find(b => b.plotId === plotId);
+      if (!blueprint) {
+        blueprint = generateCultivationBlueprint(plotId, "var-mtu1010", new Date().toISOString().split('T')[0]);
+        activeBlueprints.push(blueprint);
+      }
+    } else if (blueprintId) {
+      blueprint = activeBlueprints.find(b => b.blueprintId === blueprintId || b.id === blueprintId);
+    }
+    if (!blueprint) {
+      blueprint = activeBlueprints[0];
+    }
+
+    let targetTask = null;
+    if (stageOrder !== undefined && stageOrder !== null) {
+      targetTask = blueprint.tasks.find(t => t.stageOrder === Number(stageOrder)) || blueprint.tasks[Number(stageOrder) - 1];
+    } else if (taskIndex !== undefined && taskIndex !== null) {
+      targetTask = blueprint.tasks[Number(taskIndex)];
+    }
+
+    if (!blueprint || !targetTask) {
       return res.status(404).json({
         success: false,
         error: 'Cultivation task not found in the blueprint.'
       });
     }
 
-    blueprint.tasks[taskIndex].status = status;
-    if (cultivatorNotes) {
-      blueprint.tasks[taskIndex].cultivatorNotes = cultivatorNotes;
+    targetTask.status = status || "Completed";
+    if (cultivatorNotes !== undefined && cultivatorNotes !== null) {
+      targetTask.cultivatorNotes = cultivatorNotes;
     }
 
     res.json({
       success: true,
-      message: `Task status updated to ${status}.`,
-      updatedTask: blueprint.tasks[taskIndex]
+      message: `Task status updated to ${targetTask.status}.`,
+      updatedTask: targetTask,
+      blueprint
     });
   } catch (err) {
     next(err);

@@ -1627,6 +1627,12 @@ object AgronomicSeedData {
             val limitingFactors = mutableListOf<String>()
 
             // 1. Land & Soil Compatibility (0 - 25 pts)
+            val isHillShadeCropInDryZone = zone.contains("Dry", ignoreCase = true) &&
+                !zone.contains("Malnad", ignoreCase = true) &&
+                !zone.contains("Hilly", ignoreCase = true) &&
+                !zone.contains("Coastal", ignoreCase = true) &&
+                v.id in listOf("var-cauvery-s795", "var-mudigere1", "var-vanilla-planifolia", "var-viswashree")
+
             val zoneMatch = v.suitableZones.any {
                 it.equals(zone, ignoreCase = true) || zone.contains(it.substringBefore(" "), ignoreCase = true)
             }
@@ -1634,6 +1640,10 @@ object AgronomicSeedData {
                 it.equals(soilType, ignoreCase = true) || soilType.contains(it.substringBefore(" "), ignoreCase = true)
             }
             val landSoilScore = when {
+                isHillShadeCropInDryZone -> {
+                    limitingFactors.add("Requires high-rainfall Malnad/Hilly shade microclimate (>1500 mm); not recommended for open dry-zone plots")
+                    8
+                }
                 zoneMatch && soilMatch -> {
                     matchingFactors.add("Optimal soil ($soilType) & zone ($zone) match (+25/25)")
                     25
@@ -1686,12 +1696,19 @@ object AgronomicSeedData {
                 it.contains(season.take(4), ignoreCase = true) || season.contains(it.take(4), ignoreCase = true)
             } || v.durationDays >= 300 || cropCategory.contains("Plantation", ignoreCase = true)
             val weatherProofText = proof?.weatherWindowProof ?: "20°C–32°C optimal agronomic thermal & solar regime"
-            val weatherScore = if (seasonMatch) {
-                matchingFactors.add("Weather & canopy window verified: $weatherProofText (+23/25)")
-                23
-            } else {
-                limitingFactors.add("Requires protective irrigation & thermal mulch in $season")
-                17
+            val weatherScore = when {
+                isHillShadeCropInDryZone -> {
+                    limitingFactors.add("Thermal & humidity stress in $zone open fields")
+                    10
+                }
+                seasonMatch -> {
+                    matchingFactors.add("Weather & canopy window verified: $weatherProofText (+23/25)")
+                    23
+                }
+                else -> {
+                    limitingFactors.add("Requires protective irrigation & thermal mulch in $season")
+                    17
+                }
             }
 
             // 4. Market Stability & LER Revenue Synergy (0 - 25 pts)

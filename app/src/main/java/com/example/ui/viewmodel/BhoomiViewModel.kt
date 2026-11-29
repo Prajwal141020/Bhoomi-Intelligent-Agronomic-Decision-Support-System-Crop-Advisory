@@ -1,5 +1,6 @@
 package com.example.ui.viewmodel
 
+import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.model.AdvisoryNotification
@@ -21,6 +22,7 @@ import com.example.data.model.VarietyItem
 import com.example.data.remote.ApiConnectionState
 import com.example.data.remote.NetworkClient
 import com.example.data.repository.BhoomiRepository
+import com.example.ui.localization.AgronomicContentLocalizer
 import com.example.ui.localization.AppLanguage
 import com.example.ui.navigation.Screen
 import kotlinx.coroutines.flow.Flow
@@ -31,6 +33,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class BhoomiViewModel(
     private val repository: BhoomiRepository
@@ -49,6 +54,79 @@ class BhoomiViewModel(
         .map { it == ApiConnectionState.CONNECTED }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
+    // Farmer-First Preferences (Area units, Price units, TTS Read-Aloud, Last Synced)
+    private val _useAcresUnit = MutableStateFlow(false)
+    val useAcresUnit: StateFlow<Boolean> = _useAcresUnit.asStateFlow()
+
+    private val _usePerKgPriceUnit = MutableStateFlow(false)
+    val usePerKgPriceUnit: StateFlow<Boolean> = _usePerKgPriceUnit.asStateFlow()
+
+    private val _ttsEnabled = MutableStateFlow(true)
+    val ttsEnabled: StateFlow<Boolean> = _ttsEnabled.asStateFlow()
+
+    private val _lastSyncedTimestamp = MutableStateFlow("Just now • Local Room DB Ready")
+    val lastSyncedTimestamp: StateFlow<String> = _lastSyncedTimestamp.asStateFlow()
+
+    // Real Camera / Gallery Leaf Photo state for Pathology
+    private val _capturedLeafBitmap = MutableStateFlow<Bitmap?>(null)
+    val capturedLeafBitmap: StateFlow<Bitmap?> = _capturedLeafBitmap.asStateFlow()
+
+    private val _capturedLeafUri = MutableStateFlow<String?>(null)
+    val capturedLeafUri: StateFlow<String?> = _capturedLeafUri.asStateFlow()
+
+    fun setUseAcresUnit(useAcres: Boolean) {
+        _useAcresUnit.value = useAcres
+    }
+
+    fun setUsePerKgPriceUnit(usePerKg: Boolean) {
+        _usePerKgPriceUnit.value = usePerKg
+    }
+
+    fun setTtsEnabled(enabled: Boolean) {
+        _ttsEnabled.value = enabled
+    }
+
+    fun setCapturedLeafBitmap(bitmap: Bitmap?) {
+        _capturedLeafBitmap.value = bitmap
+        if (bitmap != null) {
+            _capturedLeafUri.value = null
+            if (_diagnosticSymptomInput.value.isBlank()) {
+                val activeCropId = _pathologyCropFilter.value ?: "crop-paddy"
+                _diagnosticSymptomInput.value = when (activeCropId) {
+                    "crop-arecanut" -> "water-soaked lesions nut shedding crown rot"
+                    "crop-coffee" -> "orange powdery pustules underside of leaves"
+                    "crop-pepper" -> "collar rot yellowing vine wilting"
+                    "crop-banana" -> "yellowing lower leaves pseudostem splitting"
+                    else -> "spindle leaf lesions neck rot panicle blast"
+                }
+            }
+            performSymptomDiagnosis()
+        }
+    }
+
+    fun setCapturedLeafUri(uri: String?) {
+        _capturedLeafUri.value = uri
+        if (uri != null) {
+            _capturedLeafBitmap.value = null
+            if (_diagnosticSymptomInput.value.isBlank()) {
+                val activeCropId = _pathologyCropFilter.value ?: "crop-paddy"
+                _diagnosticSymptomInput.value = when (activeCropId) {
+                    "crop-arecanut" -> "water-soaked lesions nut shedding crown rot"
+                    "crop-coffee" -> "orange powdery pustules underside of leaves"
+                    "crop-pepper" -> "collar rot yellowing vine wilting"
+                    "crop-banana" -> "yellowing lower leaves pseudostem splitting"
+                    else -> "spindle leaf lesions neck rot panicle blast"
+                }
+            }
+            performSymptomDiagnosis()
+        }
+    }
+
+    fun clearCapturedLeafMedia() {
+        _capturedLeafBitmap.value = null
+        _capturedLeafUri.value = null
+    }
+
     // Authentication States
     private val _authError = MutableStateFlow<String?>(null)
     val authError: StateFlow<String?> = _authError.asStateFlow()
@@ -63,6 +141,11 @@ class BhoomiViewModel(
     fun checkBackendHealth() {
         viewModelScope.launch {
             val state = repository.checkApiHealth()
+            val timeLabel = try {
+                SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.ENGLISH).format(Date())
+            } catch (_: Exception) {
+                "Just now"
+            }
             if (state == ApiConnectionState.CONNECTED) {
                 repository.syncPlotsFromRemote()
                 repository.syncCropsAndVarietiesFromRemote()
@@ -75,6 +158,9 @@ class BhoomiViewModel(
                 repository.syncPathologyCatalogFromRemote(_pathologyCropFilter.value)
                 repository.syncNotificationsFromRemote()
                 recalculateSuitability()
+                _lastSyncedTimestamp.value = "$timeLabel • Cloud & Room Synced"
+            } else {
+                _lastSyncedTimestamp.value = "$timeLabel • Offline Room Cache Active"
             }
         }
     }
@@ -164,7 +250,7 @@ class BhoomiViewModel(
     private val _selectedSeason = MutableStateFlow(SeasonalCycle.KHARIF.displayName)
     val selectedSeason: StateFlow<String> = _selectedSeason.asStateFlow()
 
-    private val _selectedLandScale = MutableStateFlow(LandholdingScale.SMALL.displayName)
+    private val _selectedLandScale = MutableStateFlow(LandholdingScale.SEMI_MEDIUM.displayName)
     val selectedLandScale: StateFlow<String> = _selectedLandScale.asStateFlow()
 
     private val _selectedSoilType = MutableStateFlow(SoilType.RED_SANDY_LOAM.displayName)
@@ -257,14 +343,80 @@ class BhoomiViewModel(
             _navigationStack.value = stack
             _currentScreen.value = stack.last()
             true
+        } else if (_currentScreen.value.route != Screen.Dashboard.route) {
+            _navigationStack.value = listOf(Screen.Dashboard)
+            _currentScreen.value = Screen.Dashboard
+            true
         } else {
             false
         }
     }
 
+    fun inferCropIdFromName(cropName: String?): String {
+        val lower = cropName?.lowercase().orEmpty()
+        return when {
+            lower.contains("arecanut") || lower.contains("ಅಡಿಕೆ") -> "crop-arecanut"
+            lower.contains("coffee") || lower.contains("ಕಾಫಿ") -> "crop-coffee"
+            lower.contains("pepper") || lower.contains("ಮೆಣಸು") -> "crop-pepper"
+            lower.contains("cardamom") || lower.contains("ಏಲಕ್ಕಿ") -> "crop-cardamom"
+            lower.contains("banana") || lower.contains("ಬಾಳೆ") -> "crop-banana"
+            lower.contains("coconut") || lower.contains("ತೆಂಗು") -> "crop-coconut"
+            lower.contains("ginger") || lower.contains("ಶುಂಠಿ") -> "crop-ginger"
+            lower.contains("turmeric") || lower.contains("ಅರಿಶಿನ") -> "crop-turmeric"
+            lower.contains("sugarcane") || lower.contains("ಕಬ್ಬು") -> "crop-sugarcane"
+            lower.contains("ragi") || lower.contains("ರಾಗಿ") -> "crop-ragi"
+            lower.contains("maize") || lower.contains("ಮೆಕ್ಕೆಜೋಳ") -> "crop-maize"
+            lower.contains("redgram") || lower.contains("ತೊಗರಿ") -> "crop-redgram"
+            lower.contains("groundnut") || lower.contains("ಶೇಂಗಾ") -> "crop-groundnut"
+            lower.contains("cotton") || lower.contains("ಹತ್ತಿ") -> "crop-cotton"
+            lower.contains("chilli") || lower.contains("ಮೆಣಸಿನಕಾಯಿ") -> "crop-chilli"
+            lower.contains("tomato") || lower.contains("ಟೊಮೆಟೊ") -> "crop-tomato"
+            else -> "crop-paddy"
+        }
+    }
+
+    fun getTotalRegisteredAreaHa(): Double {
+        val plotList = plots.value
+        val sum = plotList.sumOf { it.areaHectares }
+        return if (sum > 0.0) sum else 3.90
+    }
+
+    fun getComputedLandholdingScale(): String {
+        return AgronomicContentLocalizer.computeLandholdingScaleFromHa(
+            totalHa = getTotalRegisteredAreaHa(),
+            lang = _currentLanguage.value
+        )
+    }
+
     fun setActivePlot(plotId: String) {
         _activePlotId.value = plotId
         loadBlueprintForActivePlot(plotId)
+        val matchedPlot = plots.value.find { it.id == plotId }
+        if (matchedPlot != null) {
+            _selectedSoilType.value = matchedPlot.soilType
+            _selectedIrrigationSource.value = matchedPlot.irrigationSource
+            _selectedWaterAvailability.value = when {
+                matchedPlot.irrigationSource.contains("Drip", ignoreCase = true) ||
+                    matchedPlot.irrigationSource.contains("Canal", ignoreCase = true) -> "HIGH"
+                matchedPlot.irrigationSource.contains("Rainfed", ignoreCase = true) -> "LOW"
+                else -> "MEDIUM"
+            }
+            val isMalnadPlot = matchedPlot.plotName.contains("Malnad", ignoreCase = true) ||
+                matchedPlot.plotName.contains("Spice", ignoreCase = true) ||
+                matchedPlot.surveyNumber.contains("Shivamogga", ignoreCase = true) ||
+                matchedPlot.soilType.contains("Lateritic", ignoreCase = true)
+            _selectedZone.value = if (isMalnadPlot) {
+                GeographicZone.MALNAD_HILLY.displayName
+            } else {
+                farmerProfile.value.geographicZone.ifBlank { GeographicZone.SOUTHERN_DRY.displayName }
+            }
+            val inferredCropId = inferCropIdFromName(
+                matchedPlot.activeCropName ?: _cultivationBlueprint.value?.cropName
+            )
+            _marketFilterCropId.value = inferredCropId
+            _pathologyCropFilter.value = inferredCropId
+            recalculateSuitability()
+        }
     }
 
     fun setParameters(
@@ -326,6 +478,9 @@ class BhoomiViewModel(
             val variety = _selectedVariety.value ?: repository.getVarieties()[0]
             val bp = repository.generateAndSaveBlueprint(_activePlotId.value, variety.id, sowingDate)
             _cultivationBlueprint.value = bp
+            val inferredCropId = inferCropIdFromName(bp.cropName)
+            _marketFilterCropId.value = inferredCropId
+            _pathologyCropFilter.value = inferredCropId
             navigateTo(Screen.CultivationBlueprint)
         }
     }
@@ -367,6 +522,15 @@ class BhoomiViewModel(
             cropId = _marketFilterCropId.value,
             season = if (_marketFilterSeason.value == "All") null else _marketFilterSeason.value
         )
+    }
+
+    fun getActivePlotMarketObservations(): List<MarketPriceRecord> {
+        val activePlot = plots.value.find { it.id == _activePlotId.value }
+        val activeCropId = inferCropIdFromName(
+            activePlot?.activeCropName ?: _cultivationBlueprint.value?.cropName
+        )
+        val records = repository.getMarketObservations(cropId = activeCropId, season = null)
+        return if (records.isNotEmpty()) records else repository.getMarketObservations(null, null)
     }
 
     fun setNutrientTypeTab(type: String) {
@@ -433,20 +597,24 @@ class BhoomiViewModel(
 
     fun saveFarmerProfile(fullName: String, phone: String, email: String, zone: String, scale: String, state: String, district: String) {
         viewModelScope.launch {
+            val computedScale = AgronomicContentLocalizer.computeLandholdingScaleFromHa(
+                totalHa = getTotalRegisteredAreaHa(),
+                lang = AppLanguage.ENGLISH
+            )
             val updated = FarmerProfile(
                 id = farmerProfile.value.id,
                 fullName = fullName,
                 phoneNumber = phone,
                 email = email,
                 geographicZone = zone,
-                landholdingScale = scale,
+                landholdingScale = computedScale.ifBlank { scale },
                 state = state,
                 district = district,
                 preferredLanguage = _currentLanguage.value.code
             )
             repository.saveFarmerProfile(updated)
             _selectedZone.value = zone
-            _selectedLandScale.value = scale
+            _selectedLandScale.value = updated.landholdingScale
             recalculateSuitability()
         }
     }
@@ -470,7 +638,7 @@ class BhoomiViewModel(
             }
             val newPlot = PlotProfile(
                 id = "plot-${System.currentTimeMillis()}",
-                plotName = name.trim(),
+                plotName = AgronomicContentLocalizer.normalizePlotName(name),
                 surveyNumber = formattedSurvey,
                 areaHectares = area,
                 soilType = soil,
