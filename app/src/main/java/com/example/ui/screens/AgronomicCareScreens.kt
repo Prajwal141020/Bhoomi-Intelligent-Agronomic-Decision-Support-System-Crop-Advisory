@@ -243,7 +243,7 @@ fun NutrientScheduleScreen(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "${strings.perHaRatePrefix}: ${item.dosagePerHectare}",
+                                text = "${strings.perHaRatePrefix}: ${AgronomicContentLocalizer.localizePerHaDosageSentence(item.dosagePerHectare, lang)}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = BhoomiTextSecondary
                             )
@@ -252,15 +252,15 @@ fun NutrientScheduleScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Concise Application Method & Micro-Nutrient Tip
+                    // Concise Application Method & Micro-Nutrient Tip (Fertilizer names preserved in English)
                     Text(
-                        text = "${strings.methodPrefix}: ${item.applicationMethod}",
+                        text = "${strings.methodPrefix}: ${AgronomicContentLocalizer.localizeNutrientMethod(item.applicationMethod, lang)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = BhoomiTextPrimary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "${strings.notePrefix}: ${item.microNutrientNotes}",
+                        text = "${strings.notePrefix}: ${AgronomicContentLocalizer.localizeNutrientNote(item.microNutrientNotes, lang)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = BhoomiTextSecondary
                     )
@@ -540,6 +540,7 @@ fun PathologyScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     quickSymptomChips.forEach { symptom ->
+                        val localizedChip = AgronomicContentLocalizer.localizeQuickSymptomChip(symptom, lang)
                         SuggestionChip(
                             onClick = {
                                 viewModel.setDiagnosticSymptomInput(symptom)
@@ -547,7 +548,7 @@ fun PathologyScreen(
                             },
                             label = {
                                 Text(
-                                    text = symptom,
+                                    text = localizedChip,
                                     style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1,
                                     softWrap = false
@@ -687,6 +688,10 @@ private fun PathologyDiseaseCard(
     var activeTabIndex by remember(item.id) { mutableIntStateOf(1) } // Default to Chemical/Sprayer tab
 
     val localizedCrop = AgronomicContentLocalizer.localizeCropName(item.cropName, lang)
+    val localizedDiseaseName = AgronomicContentLocalizer.localizePathologyName(item.name, lang)
+    val localizedCategory = AgronomicContentLocalizer.localizePathologyCategory(item.category, lang)
+    val localizedSymptoms = AgronomicContentLocalizer.localizePathologySymptoms(item.symptoms, lang)
+    val localizedStage = AgronomicContentLocalizer.localizeStageTitle(item.susceptibleStage, lang)
     val knapsackGuidance = remember(item.chemicalControl, plotAreaHa, lang) {
         AgronomicContentLocalizer.scaleSprayForKnapsack15L(item.chemicalControl, plotAreaHa, lang)
     }
@@ -695,8 +700,8 @@ private fun PathologyDiseaseCard(
         item.category.contains("Disease", ignoreCase = true) ||
         item.category.contains("Bact", ignoreCase = true)
 
-    val speechPayload = remember(item, knapsackGuidance) {
-        "${item.name}. ${item.symptoms}. $knapsackGuidance. ${item.chemicalControl}. ${item.safetyPrecautions}"
+    val speechPayload = remember(localizedDiseaseName, localizedSymptoms, knapsackGuidance, item.chemicalControl) {
+        "$localizedDiseaseName. $localizedSymptoms. $knapsackGuidance. ${item.chemicalControl}"
     }
 
     Card(
@@ -730,7 +735,7 @@ private fun PathologyDiseaseCard(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = if (isFungalOrBacterial) Icons.Default.Coronavirus else Icons.Default.BugReport,
-                                contentDescription = item.category,
+                                contentDescription = localizedCategory,
                                 tint = if (isFungalOrBacterial) BhoomiEarthBrown else BhoomiGreenPrimary,
                                 modifier = Modifier.size(24.dp)
                             )
@@ -747,13 +752,13 @@ private fun PathologyDiseaseCard(
                             )
                         }
                         Text(
-                            text = "$localizedCrop • ${item.name}",
+                            text = "$localizedCrop • $localizedDiseaseName",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = BhoomiTextPrimary
                         )
                         Text(
-                            text = "${item.scientificName} • ${item.susceptibleStage}",
+                            text = "${item.scientificName} • $localizedStage",
                             style = MaterialTheme.typography.labelSmall,
                             color = BhoomiTextSecondary
                         )
@@ -765,7 +770,7 @@ private fun PathologyDiseaseCard(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     StatusBadge(
-                        text = item.category,
+                        text = localizedCategory,
                         backgroundColor = if (isFungalOrBacterial) BhoomiWarningAmber.copy(alpha = 0.2f) else BhoomiErrorRed.copy(alpha = 0.14f),
                         contentColor = if (isFungalOrBacterial) BhoomiEarthDark else BhoomiErrorRed
                     )
@@ -780,7 +785,7 @@ private fun PathologyDiseaseCard(
 
             // Symptoms Summary
             Text(
-                text = "${strings.symptomsPrefix}: ${item.symptoms}",
+                text = "${strings.symptomsPrefix}: $localizedSymptoms",
                 style = MaterialTheme.typography.bodySmall,
                 color = BhoomiTextPrimary
             )
@@ -862,19 +867,18 @@ private fun PathologyDiseaseCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Active Tab Content Box
+            // Active Tab Content Box (Preserves chemical/bio-agent names in English)
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = Color(0xFFF9FBF9),
                 border = BorderStroke(1.dp, Color(0xFFE8EFE8)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                val contentText = when (activeTabIndex) {
-                    0 -> item.preventiveMeasures
-                    1 -> item.chemicalControl
-                    2 -> item.organicControl
-                    else -> item.safetyPrecautions
-                }
+                val contentText = AgronomicContentLocalizer.localizePathologyTabContent(
+                    tabIndex = activeTabIndex,
+                    item = item,
+                    lang = lang
+                )
                 val contentColor = when (activeTabIndex) {
                     1 -> BhoomiGreenPrimary
                     2 -> BhoomiSuccessGreen

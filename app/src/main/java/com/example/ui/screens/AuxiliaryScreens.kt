@@ -120,7 +120,7 @@ fun NotificationsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         StatusBadge(
-                            text = item.category,
+                            text = AgronomicContentLocalizer.localizeCategory(item.category, lang),
                             backgroundColor = BhoomiGreenSurface,
                             contentColor = BhoomiGreenPrimary
                         )
@@ -132,14 +132,14 @@ fun NotificationsScreen(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = item.title,
+                        text = AgronomicContentLocalizer.localizeNotificationTitle(item.title, lang),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = BhoomiTextPrimary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = item.message,
+                        text = AgronomicContentLocalizer.localizeNotificationMessage(item.message, lang),
                         style = MaterialTheme.typography.bodySmall,
                         color = BhoomiTextSecondary
                     )
@@ -388,7 +388,7 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showDeveloperDialog = false }) {
-                    Text("Close")
+                    Text(strings.cancel)
                 }
             }
         )

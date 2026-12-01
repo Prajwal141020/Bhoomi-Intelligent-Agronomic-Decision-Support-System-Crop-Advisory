@@ -602,16 +602,23 @@ private fun BlueprintStageAccordionCard(
     }
     val cardBorderWidth = if (isDue) 1.5.dp else 1.dp
 
+    val localizedActionText = remember(task.stageOrder, task.actionRequired, lang) {
+        AgronomicContentLocalizer.localizeStageAction(task.stageOrder, task.actionRequired, lang)
+    }
+    val localizedIrrigationTarget = remember(task.stageOrder, task.irrigationTarget, lang) {
+        AgronomicContentLocalizer.localizeIrrigationTarget(task.stageOrder, task.irrigationTarget, lang)
+    }
+
     // Split instructions into readable bullet points
-    val bulletSteps = remember(task.actionRequired) {
-        task.actionRequired
-            .split(". ")
-            .map { it.trim().trimEnd('.') }
+    val bulletSteps = remember(localizedActionText) {
+        localizedActionText
+            .split(". ", "। ")
+            .map { it.trim().trimEnd('.', '।') }
             .filter { it.isNotBlank() }
     }
 
-    val speechPayload = remember(localizedStageTitle, calendarWindow, task.actionRequired, scaledInputs) {
-        "$localizedStageTitle. $calendarWindow. ${task.actionRequired}. $scaledInputs"
+    val speechPayload = remember(localizedStageTitle, calendarWindow, localizedActionText, scaledInputs) {
+        "$localizedStageTitle. $calendarWindow. $localizedActionText. $scaledInputs"
     }
 
     Row(
@@ -808,7 +815,7 @@ private fun BlueprintStageAccordionCard(
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "${strings.irrigationTargetPrefix}: ${task.irrigationTarget}",
+                                    text = "${strings.irrigationTargetPrefix}: $localizedIrrigationTarget",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = BhoomiEarthDark
                                 )

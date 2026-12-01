@@ -109,7 +109,7 @@ fun DashboardScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${farmer.district}, ${farmer.state} • ${farmer.geographicZone}",
+                                    text = "${farmer.district}, ${farmer.state} • ${AgronomicContentLocalizer.localizeZone(farmer.geographicZone, lang)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Color.White.copy(alpha = 0.9f),
                                     maxLines = 1,
@@ -200,53 +200,98 @@ fun DashboardScreen(
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                plots.forEach { plot ->
-                    val isSelected = plot.id == activePlot?.id
-                    val normalizedName = AgronomicContentLocalizer.normalizePlotName(plot.plotName)
-                    val formattedArea = AgronomicContentLocalizer.formatArea(plot.areaHectares, useAcres, lang)
-                    val rawCropName = plot.activeCropName ?: if (isSelected) blueprint?.cropName else null
-                    val localizedCrop = if (!rawCropName.isNullOrBlank()) {
-                        AgronomicContentLocalizer.localizeCropName(rawCropName, lang)
-                    } else {
-                        AgronomicContentLocalizer.localizeSoil(plot.soilType, lang)
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isSelected) BhoomiGreenPrimary else Color.White,
-                        border = BorderStroke(
-                            1.dp,
-                            if (isSelected) BhoomiGreenPrimary else Color(0xFFE2E8E2)
-                        ),
-                        modifier = Modifier
-                            .clickable { viewModel.setActivePlot(plot.id) }
-                            .testTag("plot_selector_${plot.id}")
+            if (plots.isEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Color(0xFFE2E8E2)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { viewModel.navigateTo(Screen.PlotProfile) }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                        ) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = normalizedName,
+                                text = strings.emptyPlotsTitle,
                                 style = MaterialTheme.typography.labelLarge,
-                                color = if (isSelected) Color.White else BhoomiTextPrimary,
                                 fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                color = BhoomiTextPrimary
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "$formattedArea • $localizedCrop",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (isSelected) Color.White.copy(alpha = 0.88f) else BhoomiTextSecondary,
-                                maxLines = 1,
+                                text = strings.emptyPlotsSubtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = BhoomiTextSecondary,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        FilledTonalButton(
+                            onClick = { viewModel.navigateTo(Screen.PlotProfile) },
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = BhoomiGreenSurface,
+                                contentColor = BhoomiGreenPrimary
+                            )
+                        ) {
+                            Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(strings.newPlotBtn, maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    plots.forEach { plot ->
+                        val isSelected = plot.id == activePlot?.id
+                        val normalizedName = AgronomicContentLocalizer.normalizePlotName(plot.plotName)
+                        val formattedArea = AgronomicContentLocalizer.formatArea(plot.areaHectares, useAcres, lang)
+                        val rawCropName = plot.activeCropName ?: if (isSelected) blueprint?.cropName else null
+                        val localizedCrop = if (!rawCropName.isNullOrBlank()) {
+                            AgronomicContentLocalizer.localizeCropName(rawCropName, lang)
+                        } else {
+                            AgronomicContentLocalizer.localizeSoil(plot.soilType, lang)
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isSelected) BhoomiGreenPrimary else Color.White,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSelected) BhoomiGreenPrimary else Color(0xFFE2E8E2)
+                            ),
+                            modifier = Modifier
+                                .clickable { viewModel.setActivePlot(plot.id) }
+                                .testTag("plot_selector_${plot.id}")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                            ) {
+                                Text(
+                                    text = normalizedName,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (isSelected) Color.White else BhoomiTextPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "$formattedArea • $localizedCrop",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isSelected) Color.White.copy(alpha = 0.88f) else BhoomiTextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -417,25 +462,55 @@ fun DashboardScreen(
                         }
                     }
 
+                    Spacer(modifier = Modifier.height(12.dp))
+                    HorizontalDivider(
+                        thickness = 1.dp,
+                        color = Color(0xFFE8EFE8)
+                    )
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    Row(
+                    val cleanYieldLabel = strings.expectedYieldLabel
+                        .replace("(Q/ha)", "")
+                        .trim()
+                    val cleanYieldValue = bp.expectedYieldPerHectare
+                        .replace("(ICAR Verified)", "• ICAR Verified")
+                        .trim()
+
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "${strings.expectedYieldLabel}: ${bp.expectedYieldPerHectare}",
-                            style = MaterialTheme.typography.labelMedium,
+                            text = "$cleanYieldLabel: $cleanYieldValue",
+                            style = MaterialTheme.typography.bodySmall,
                             color = BhoomiTextSecondary,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth()
                         )
-                        Text(
-                            text = "${strings.openScheduleLink} →",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = BhoomiGreenPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
+                        FilledTonalButton(
+                            onClick = { viewModel.navigateTo(Screen.CultivationBlueprint) },
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = BhoomiGreenSurface,
+                                contentColor = BhoomiGreenPrimary
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 42.dp)
+                                .testTag("dashboard_view_schedule_btn")
+                        ) {
+                            Text(
+                                text = "${strings.openScheduleLink} →",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -652,13 +727,13 @@ fun DashboardScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = alert.title,
+                                    text = AgronomicContentLocalizer.localizeNotificationTitle(alert.title, lang),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = BhoomiTextPrimary
                                 )
                                 Text(
-                                    text = alert.message,
+                                    text = AgronomicContentLocalizer.localizeNotificationMessage(alert.message, lang),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = BhoomiTextSecondary,
                                     maxLines = 2,

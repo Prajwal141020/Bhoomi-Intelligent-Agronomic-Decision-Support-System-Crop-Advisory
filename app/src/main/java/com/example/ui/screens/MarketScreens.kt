@@ -548,7 +548,7 @@ fun MarketAnalysisScreen(
                                 color = BhoomiTextSecondary
                             )
                             StatusBadge(
-                                text = obs.demandTrend,
+                                text = AgronomicContentLocalizer.localizeDemandTrend(obs.demandTrend, lang),
                                 backgroundColor = when (obs.demandTrend) {
                                     "High" -> BhoomiSuccessGreen.copy(alpha = 0.15f)
                                     "Moderate" -> BhoomiWarningAmber.copy(alpha = 0.2f)
@@ -700,7 +700,7 @@ fun SuitabilityScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "$selectedZone • ${
+                                    text = "${AgronomicContentLocalizer.localizeZone(selectedZone, lang)} • ${
                                         AgronomicContentLocalizer.normalizePlotName(activePlot?.plotName ?: "Plot")
                                     }",
                                     style = MaterialTheme.typography.labelSmall,
@@ -754,7 +754,7 @@ fun SuitabilityScreen(
                                         },
                                         label = {
                                             Text(
-                                                text = z.displayName,
+                                                text = AgronomicContentLocalizer.localizeZone(z.displayName, lang),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 maxLines = 1,
                                                 softWrap = false
@@ -902,7 +902,7 @@ fun SuitabilityScreen(
                                 onClick = { selectedCategory = cat },
                                 label = {
                                     Text(
-                                        text = cat,
+                                        text = AgronomicContentLocalizer.localizeCategory(cat, lang),
                                         style = MaterialTheme.typography.labelSmall,
                                         maxLines = 1,
                                         softWrap = false
@@ -930,8 +930,10 @@ fun SuitabilityScreen(
                     text = "${strings.recommendedVarietiesHeader} (${filteredResults.size})",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = BhoomiTextPrimary
+                    color = BhoomiTextPrimary,
+                    modifier = Modifier.weight(1f)
                 )
+                Spacer(modifier = Modifier.width(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("All", "Multi-Tier Intercrop", "Monocrop").forEach { mode ->
                         val isModeSelected = selectedMode == mode
@@ -942,7 +944,7 @@ fun SuitabilityScreen(
                             modifier = Modifier.clickable { viewModel.setCroppingMode(mode) }
                         ) {
                             Text(
-                                text = if (mode == "Multi-Tier Intercrop") "Intercrop" else mode,
+                                text = AgronomicContentLocalizer.localizeCroppingMode(mode, lang),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (isModeSelected) Color.White else BhoomiTextSecondary,
                                 fontWeight = FontWeight.SemiBold,
@@ -1014,7 +1016,7 @@ private fun SuitabilityVarietyCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         StatusBadge(
-                            text = item.cropCategory,
+                            text = AgronomicContentLocalizer.localizeCategory(item.cropCategory, lang),
                             backgroundColor = BhoomiGreenSurface,
                             contentColor = BhoomiGreenPrimary
                         )
@@ -1187,30 +1189,60 @@ private fun SuitabilityVarietyCard(
                 }
             }
 
-            // Action CTA Button
-            Button(
-                onClick = onSelectVariety,
-                colors = ButtonDefaults.buttonColors(containerColor = BhoomiGreenPrimary),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(42.dp)
-                    .testTag("select_variety_btn_${item.variety.id}")
+            Spacer(modifier = Modifier.height(10.dp))
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = Color(0xFFE8EFE8)
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            val cleanYieldLabel = strings.expectedYieldLabel
+                .replace("(Q/ha)", "")
+                .trim()
+
+            // Stacked Footer: Yield metadata on its own full-width line + full-width single-line CTA button
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.TrendingUp,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = strings.selectCultivarGenerateTimelineBtn,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
+                    text = "$cleanYieldLabel: ${item.variety.potentialYieldQuintalsPerHa} Q/ha • ICAR Verified",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = BhoomiTextSecondary,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
                 )
+
+                FilledTonalButton(
+                    onClick = onSelectVariety,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = BhoomiGreenSurface,
+                        contentColor = BhoomiGreenPrimary
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 42.dp)
+                        .testTag("select_variety_btn_${item.variety.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.TrendingUp,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "${strings.selectCultivarGenerateTimelineBtn} →",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

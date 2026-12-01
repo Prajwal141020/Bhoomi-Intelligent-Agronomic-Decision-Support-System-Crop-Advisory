@@ -95,6 +95,9 @@ interface PlotHistoryDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertHistory(history: PlotCultivationHistoryEntity)
+
+    @Query("DELETE FROM plot_cultivation_history WHERE plotId = :plotId")
+    suspend fun deleteHistoryForPlot(plotId: String)
 }
 
 @Dao

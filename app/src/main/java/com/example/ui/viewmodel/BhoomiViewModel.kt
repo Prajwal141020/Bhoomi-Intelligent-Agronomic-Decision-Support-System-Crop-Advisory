@@ -655,6 +655,74 @@ class BhoomiViewModel(
         }
     }
 
+    fun updatePlot(
+        plotId: String,
+        name: String,
+        survey: String,
+        areaHectares: Double,
+        soil: String,
+        irrigation: String,
+        latitude: Double = 12.5223,
+        longitude: Double = 76.8954,
+        villageDistrict: String = "",
+        activeCropName: String? = null,
+        activeVarietyName: String? = null,
+        currentStage: String? = null,
+        sowingDate: String? = null
+    ) {
+        viewModelScope.launch {
+            val existing = plots.value.find { it.id == plotId }
+            val formattedSurvey = buildString {
+                val baseSurvey = survey.ifBlank { existing?.surveyNumber ?: "SY-N/A" }
+                append(baseSurvey)
+                if (villageDistrict.isNotBlank() && !baseSurvey.contains(villageDistrict.trim(), ignoreCase = true)) {
+                    append(" (${villageDistrict.trim()})")
+                }
+            }
+            val updatedPlot = PlotProfile(
+                id = plotId,
+                plotName = AgronomicContentLocalizer.normalizePlotName(name),
+                surveyNumber = formattedSurvey,
+                areaHectares = areaHectares.coerceAtLeast(0.05),
+                soilType = soil,
+                irrigationSource = irrigation,
+                latitude = latitude,
+                longitude = longitude,
+                activeCropName = activeCropName ?: existing?.activeCropName,
+                activeVarietyName = activeVarietyName ?: existing?.activeVarietyName,
+                currentStage = currentStage ?: existing?.currentStage ?: "Awaiting Crop Selection",
+                sowingDate = sowingDate ?: existing?.sowingDate
+            )
+            repository.updatePlot(updatedPlot)
+            if (_activePlotId.value == plotId) {
+                _selectedSoilType.value = updatedPlot.soilType
+                _selectedIrrigationSource.value = updatedPlot.irrigationSource
+                setActivePlot(plotId)
+            } else {
+                recalculateSuitability()
+            }
+        }
+    }
+
+    fun deletePlot(plotId: String) {
+        viewModelScope.launch {
+            val remainingPlots = plots.value.filter { it.id != plotId }
+            repository.deletePlot(plotId)
+            if (_activePlotId.value == plotId) {
+                val nextPlot = remainingPlots.firstOrNull()
+                if (nextPlot != null) {
+                    setActivePlot(nextPlot.id)
+                } else {
+                    _activePlotId.value = ""
+                    _cultivationBlueprint.value = null
+                    recalculateSuitability()
+                }
+            } else {
+                recalculateSuitability()
+            }
+        }
+    }
+
     fun getBharatVistaarInfo(): BharatVistaarInfo = repository.getBharatVistaarInfo()
 
     fun getCrops(): List<CropItem> = repository.getCrops()

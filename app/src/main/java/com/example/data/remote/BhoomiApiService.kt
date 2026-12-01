@@ -23,9 +23,11 @@ import com.example.data.remote.dto.VarietiesResponse
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -45,6 +47,15 @@ interface BhoomiApiService {
 
     @POST("api/farms/plots")
     suspend fun createPlot(@Body request: Map<String, String>): Response<ResponseBody>
+
+    @PUT("api/farms/plots/{plotId}")
+    suspend fun updatePlot(
+        @Path("plotId") plotId: String,
+        @Body request: Map<String, String>
+    ): Response<ResponseBody>
+
+    @DELETE("api/farms/plots/{plotId}")
+    suspend fun deletePlot(@Path("plotId") plotId: String): Response<ResponseBody>
 
     @GET("api/crops")
     suspend fun getCrops(): Response<CropsResponse>

@@ -259,7 +259,7 @@ data class CultivationBlueprint(
     val tasks: List<CultivationStageTask>
         get() = stages
     val expectedYieldPerHectare: String
-        get() = "55–68 Q/ha (ICAR Verified)"
+        get() = "55–68 Q/ha • ICAR Verified"
 }
 
 data class NutrientScheduleItem(

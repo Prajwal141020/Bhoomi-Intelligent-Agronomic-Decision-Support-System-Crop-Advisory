@@ -481,6 +481,58 @@ class BhoomiRepository(
         }
     }
 
+    suspend fun updatePlot(plot: PlotProfile) = withContext(Dispatchers.IO) {
+        val entity = PlotEntity(
+            id = plot.id,
+            plotName = plot.plotName,
+            surveyNumber = plot.surveyNumber,
+            areaHectares = plot.areaHectares,
+            soilType = plot.soilType,
+            irrigationSource = plot.irrigationSource,
+            latitude = plot.latitude,
+            longitude = plot.longitude,
+            activeCropName = plot.activeCropName,
+            activeVarietyName = plot.activeVarietyName,
+            currentStage = plot.currentStage,
+            sowingDate = plot.sowingDate
+        )
+        plotDao.insertPlot(entity)
+        plotDao.updatePlot(entity)
+
+        try {
+            NetworkClient.getService().updatePlot(
+                plotId = plot.id,
+                request = mapOf(
+                    "plotName" to plot.plotName,
+                    "surveyNumber" to plot.surveyNumber,
+                    "areaHectares" to plot.areaHectares.toString(),
+                    "soilType" to plot.soilType,
+                    "irrigationSource" to plot.irrigationSource,
+                    "latitude" to plot.latitude.toString(),
+                    "longitude" to plot.longitude.toString(),
+                    "activeCropName" to (plot.activeCropName ?: ""),
+                    "activeVarietyName" to (plot.activeVarietyName ?: ""),
+                    "currentStage" to plot.currentStage
+                )
+            )
+        } catch (_: Exception) {
+            // Persisted offline in Room
+        }
+    }
+
+    suspend fun deletePlot(plotId: String) = withContext(Dispatchers.IO) {
+        plotDao.deletePlot(plotId)
+        cultivationTaskDao.deleteTasksForPlot(plotId)
+        plotHistoryDao.deleteHistoryForPlot(plotId)
+        blueprintsByPlotId.remove(plotId)
+
+        try {
+            NetworkClient.getService().deletePlot(plotId)
+        } catch (_: Exception) {
+            // Removed locally in Room
+        }
+    }
+
     suspend fun syncPlotsFromRemote() = withContext(Dispatchers.IO) {
         try {
             val response = NetworkClient.getService().getPlots()

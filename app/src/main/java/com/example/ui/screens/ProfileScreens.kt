@@ -24,10 +24,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.GeographicZone
+import com.example.data.model.PlotProfile
 import com.example.data.model.SoilType
 import com.example.ui.components.BhoomiDropdownField
 import com.example.ui.components.BhoomiOutlinedTextField
@@ -150,7 +152,7 @@ fun FarmerProfileScreen(
                             onClick = { selectedZone = z.displayName },
                             label = {
                                 Text(
-                                    text = z.displayName,
+                                    text = AgronomicContentLocalizer.localizeZone(z.displayName, lang),
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -201,7 +203,12 @@ fun FarmerProfileScreen(
                 ) {
                     Icon(imageVector = Icons.Default.Save, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(strings.saveCultivatorProfileBtn, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = strings.saveCultivatorProfileBtn,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
                 if (savedBanner) {
@@ -257,25 +264,62 @@ fun PlotProfileScreen(
     val context = LocalContext.current
 
     var showNewPlotForm by remember { mutableStateOf(false) }
-    var newPlotName by remember { mutableStateOf("") }
-    var newSurveyNo by remember { mutableStateOf("") }
-    var newArea by remember { mutableStateOf("1.5") }
-    var newSoil by remember { mutableStateOf(SoilType.RED_SANDY_LOAM.displayName) }
-    var newIrrigation by remember { mutableStateOf("Borewell + Drip") }
-    var newLatitude by remember { mutableStateOf("12.5223") }
-    var newLongitude by remember { mutableStateOf("76.8954") }
-    var newVillageDistrict by remember { mutableStateOf("Mandya, Karnataka") }
+    var editingPlot by remember { mutableStateOf<PlotProfile?>(null) }
+    var deletingPlot by remember { mutableStateOf<PlotProfile?>(null) }
+
+    var formPlotName by remember { mutableStateOf("") }
+    var formSurveyNo by remember { mutableStateOf("") }
+    var formAreaHa by remember { mutableStateOf("1.5") }
+    var formSoil by remember { mutableStateOf(SoilType.RED_SANDY_LOAM.displayName) }
+    var formIrrigation by remember { mutableStateOf("Borewell + Drip") }
+    var formLatitude by remember { mutableStateOf("12.5223") }
+    var formLongitude by remember { mutableStateOf("76.8954") }
+    var formVillageDistrict by remember { mutableStateOf("Mandya, Karnataka") }
     var gpsStatusMessage by remember { mutableStateOf<String?>(null) }
 
-    val irrigationOptions = remember {
+    val irrigationCanonicalOptions = remember {
         listOf(
             "Canal + Borewell",
             "Borewell + Drip",
+            "Drip Irrigation",
             "Rainfed",
             "Sprinkler",
             "Open Well",
             "Tank Irrigation"
         )
+    }
+
+    fun openCreateForm() {
+        editingPlot = null
+        formPlotName = ""
+        formSurveyNo = ""
+        formAreaHa = "1.5"
+        formSoil = SoilType.RED_SANDY_LOAM.displayName
+        formIrrigation = "Borewell + Drip"
+        formLatitude = "12.5223"
+        formLongitude = "76.8954"
+        formVillageDistrict = "Mandya, Karnataka"
+        gpsStatusMessage = null
+        showNewPlotForm = true
+    }
+
+    fun openEditForm(plot: PlotProfile) {
+        editingPlot = plot
+        formPlotName = AgronomicContentLocalizer.normalizePlotName(plot.plotName)
+        val rawSurvey = plot.surveyNumber
+        formSurveyNo = rawSurvey.substringBefore(" (").trim()
+        formVillageDistrict = if (rawSurvey.contains("(") && rawSurvey.contains(")")) {
+            rawSurvey.substringAfter("(").substringBefore(")").trim()
+        } else {
+            "Mandya, Karnataka"
+        }
+        formAreaHa = String.format(Locale.US, "%.2f", plot.areaHectares)
+        formSoil = plot.soilType
+        formIrrigation = plot.irrigationSource
+        formLatitude = String.format(Locale.US, "%.4f", plot.latitude)
+        formLongitude = String.format(Locale.US, "%.4f", plot.longitude)
+        gpsStatusMessage = null
+        showNewPlotForm = true
     }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
@@ -287,12 +331,12 @@ fun PlotProfileScreen(
             fetchCurrentDeviceLocation(
                 context = context,
                 onResult = { lat, lon ->
-                    newLatitude = String.format(Locale.US, "%.4f", lat)
-                    newLongitude = String.format(Locale.US, "%.4f", lon)
+                    formLatitude = String.format(Locale.US, "%.4f", lat)
+                    formLongitude = String.format(Locale.US, "%.4f", lon)
                     gpsStatusMessage = strings.gpsSuccessToast
                 },
                 onUnavailable = {
-                    gpsStatusMessage = "${strings.gpsPermissionDeniedNote} (${newLatitude}° N, ${newLongitude}° E)"
+                    gpsStatusMessage = "${strings.gpsPermissionDeniedNote} (${formLatitude}° N, ${formLongitude}° E)"
                 }
             )
         } else {
@@ -300,11 +344,77 @@ fun PlotProfileScreen(
         }
     }
 
-    val totalHa = remember(plots) { viewModel.getTotalRegisteredAreaHa() }
+    // Delete Plot Confirmation AlertDialog
+    deletingPlot?.let { targetPlot ->
+        val normTargetName = AgronomicContentLocalizer.normalizePlotName(targetPlot.plotName)
+        AlertDialog(
+            onDismissRequest = { deletingPlot = null },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.DeleteOutline,
+                    contentDescription = null,
+                    tint = BhoomiErrorRed
+                )
+            },
+            title = {
+                Text(
+                    text = strings.deletePlotConfirmTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = BhoomiTextPrimary
+                )
+            },
+            text = {
+                Text(
+                    text = String.format(strings.deletePlotConfirmBody, normTargetName),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = BhoomiTextSecondary
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (editingPlot?.id == targetPlot.id) {
+                            editingPlot = null
+                            showNewPlotForm = false
+                        }
+                        viewModel.deletePlot(targetPlot.id)
+                        deletingPlot = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = BhoomiErrorRed),
+                    modifier = Modifier.testTag("confirm_delete_plot_btn")
+                ) {
+                    Text(
+                        text = strings.deletePlotLabel,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { deletingPlot = null },
+                    modifier = Modifier.testTag("cancel_delete_plot_btn")
+                ) {
+                    Text(
+                        text = strings.cancel,
+                        color = BhoomiTextSecondary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        )
+    }
+
+    val totalHa = remember(plots) {
+        if (plots.isEmpty()) 0.0 else viewModel.getTotalRegisteredAreaHa()
+    }
     val formattedTotalArea = remember(totalHa, useAcres, lang) {
         AgronomicContentLocalizer.formatArea(totalHa, useAcres, lang)
     }
-    val computedScale = remember(plots, lang) { viewModel.getComputedLandholdingScale() }
+    val computedScale = remember(plots, lang) {
+        if (plots.isEmpty()) strings.emptyPlotsTitle else viewModel.getComputedLandholdingScale()
+    }
 
     Column(
         modifier = Modifier
@@ -315,7 +425,7 @@ fun PlotProfileScreen(
             .testTag("plot_profile_screen"),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Header Row with Non-Wrapping FilledTonalButton ("+ Add Plot")
+        // Header Row with Non-Wrapping FilledTonalButton (Single "+" Icon + Localized "Add Plot" Label)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -331,7 +441,14 @@ fun PlotProfileScreen(
             }
             Spacer(modifier = Modifier.width(8.dp))
             FilledTonalButton(
-                onClick = { showNewPlotForm = !showNewPlotForm },
+                onClick = {
+                    if (showNewPlotForm) {
+                        showNewPlotForm = false
+                        editingPlot = null
+                    } else {
+                        openCreateForm()
+                    }
+                },
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = BhoomiGreenSurface,
                     contentColor = BhoomiGreenPrimary
@@ -347,35 +464,59 @@ fun PlotProfileScreen(
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = strings.newPlotBtn,
+                    text = if (showNewPlotForm) strings.cancel else strings.newPlotBtn,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
-                    softWrap = false
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
+        // Add / Edit Farm Plot Form Card
         if (showNewPlotForm) {
+            val isEditing = editingPlot != null
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, BhoomiGreenPrimary.copy(alpha = 0.35f)),
+                border = BorderStroke(1.5.dp, BhoomiGreenPrimary),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = strings.registerNewFarmPlotTitle,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = BhoomiGreenPrimary
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isEditing) strings.editFarmPlotTitle else strings.registerNewFarmPlotTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = BhoomiGreenPrimary
+                        )
+                        IconButton(
+                            onClick = {
+                                showNewPlotForm = false
+                                editingPlot = null
+                            },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = strings.cancel,
+                                tint = BhoomiTextSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
                     BhoomiOutlinedTextField(
-                        value = newPlotName,
-                        onValueChange = { newPlotName = it },
+                        value = formPlotName,
+                        onValueChange = { formPlotName = it },
                         label = strings.plotNameIdentifierLabel,
                         leadingIcon = Icons.Default.EditLocation,
                         modifier = Modifier.fillMaxWidth(),
@@ -383,22 +524,24 @@ fun PlotProfileScreen(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         BhoomiOutlinedTextField(
-                            value = newSurveyNo,
-                            onValueChange = { newSurveyNo = it },
+                            value = formSurveyNo,
+                            onValueChange = { formSurveyNo = it },
                             label = strings.surveyNumberLabel,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            testTag = "new_plot_survey_input"
                         )
                         BhoomiOutlinedTextField(
-                            value = newArea,
-                            onValueChange = { newArea = it },
+                            value = formAreaHa,
+                            onValueChange = { formAreaHa = it },
                             label = strings.areaHectaresLabel,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            testTag = "new_plot_area_input"
                         )
                     }
 
                     BhoomiOutlinedTextField(
-                        value = newVillageDistrict,
-                        onValueChange = { newVillageDistrict = it },
+                        value = formVillageDistrict,
+                        onValueChange = { formVillageDistrict = it },
                         label = strings.villageDistrictLabel,
                         leadingIcon = Icons.Default.LocationCity,
                         modifier = Modifier.fillMaxWidth(),
@@ -411,15 +554,15 @@ fun PlotProfileScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         BhoomiOutlinedTextField(
-                            value = newLatitude,
-                            onValueChange = { newLatitude = it },
+                            value = formLatitude,
+                            onValueChange = { formLatitude = it },
                             label = strings.latitudeLabel,
                             modifier = Modifier.weight(1f),
                             testTag = "new_plot_lat_input"
                         )
                         BhoomiOutlinedTextField(
-                            value = newLongitude,
-                            onValueChange = { newLongitude = it },
+                            value = formLongitude,
+                            onValueChange = { formLongitude = it },
                             label = strings.longitudeLabel,
                             modifier = Modifier.weight(1f),
                             testTag = "new_plot_lon_input"
@@ -450,7 +593,9 @@ fun PlotProfileScreen(
                         Text(
                             text = strings.captureGpsBtn,
                             color = BhoomiGreenPrimary,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -463,16 +608,32 @@ fun PlotProfileScreen(
                         )
                     }
 
+                    // Localized Irrigation Source Chips + Dropdown
+                    val localizedIrrigationOptions = remember(irrigationCanonicalOptions, lang) {
+                        irrigationCanonicalOptions.map { canonical ->
+                            AgronomicContentLocalizer.localizeIrrigation(canonical, lang)
+                        }
+                    }
+                    val currentLocalizedIrrigation = AgronomicContentLocalizer.localizeIrrigation(formIrrigation, lang)
+
                     BhoomiDropdownField(
                         label = strings.irrigationSourceLabel,
-                        selectedValue = newIrrigation,
-                        options = irrigationOptions,
-                        onOptionSelected = { newIrrigation = it },
+                        selectedValue = currentLocalizedIrrigation,
+                        options = localizedIrrigationOptions,
+                        onOptionSelected = { selectedLocalized ->
+                            val idx = localizedIrrigationOptions.indexOf(selectedLocalized)
+                            formIrrigation = if (idx in irrigationCanonicalOptions.indices) {
+                                irrigationCanonicalOptions[idx]
+                            } else {
+                                selectedLocalized
+                            }
+                        },
                         leadingIcon = Icons.Default.WaterDrop,
                         modifier = Modifier.fillMaxWidth(),
                         testTag = "new_plot_irrigation_dropdown"
                     )
 
+                    // Soil Type Filter Chips
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -481,8 +642,8 @@ fun PlotProfileScreen(
                     ) {
                         SoilType.entries.forEach { s ->
                             FilterChip(
-                                selected = newSoil == s.displayName,
-                                onClick = { newSoil = s.displayName },
+                                selected = formSoil == s.displayName,
+                                onClick = { formSoil = s.displayName },
                                 label = {
                                     Text(
                                         text = AgronomicContentLocalizer.localizeSoil(s.displayName, lang),
@@ -498,41 +659,163 @@ fun PlotProfileScreen(
                         }
                     }
 
-                    Button(
-                        onClick = {
-                            if (newPlotName.isNotBlank()) {
-                                viewModel.addPlot(
-                                    name = newPlotName,
-                                    survey = newSurveyNo.ifBlank { "SY-99/1" },
-                                    area = newArea.toDoubleOrNull() ?: 1.0,
-                                    soil = newSoil,
-                                    irrigation = newIrrigation,
-                                    latitude = newLatitude.toDoubleOrNull() ?: 12.5223,
-                                    longitude = newLongitude.toDoubleOrNull() ?: 76.8954,
-                                    villageDistrict = newVillageDistrict
-                                )
-                                newPlotName = ""
-                                newSurveyNo = ""
-                                showNewPlotForm = false
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = BhoomiGreenPrimary),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("confirm_add_plot_btn")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(strings.savePlotBtn, fontWeight = FontWeight.Bold)
+                        OutlinedButton(
+                            onClick = {
+                                showNewPlotForm = false
+                                editingPlot = null
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = strings.cancel,
+                                color = BhoomiTextSecondary,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                if (formPlotName.isNotBlank()) {
+                                    val parsedArea = formAreaHa.toDoubleOrNull() ?: 1.0
+                                    val parsedLat = formLatitude.toDoubleOrNull() ?: 12.5223
+                                    val parsedLon = formLongitude.toDoubleOrNull() ?: 76.8954
+                                    val targetEdit = editingPlot
+                                    if (targetEdit != null) {
+                                        viewModel.updatePlot(
+                                            plotId = targetEdit.id,
+                                            name = formPlotName,
+                                            survey = formSurveyNo.ifBlank { "SY-99/1" },
+                                            areaHectares = parsedArea,
+                                            soil = formSoil,
+                                            irrigation = formIrrigation,
+                                            latitude = parsedLat,
+                                            longitude = parsedLon,
+                                            villageDistrict = formVillageDistrict,
+                                            activeCropName = targetEdit.activeCropName,
+                                            activeVarietyName = targetEdit.activeVarietyName,
+                                            currentStage = targetEdit.currentStage,
+                                            sowingDate = targetEdit.sowingDate
+                                        )
+                                    } else {
+                                        viewModel.addPlot(
+                                            name = formPlotName,
+                                            survey = formSurveyNo.ifBlank { "SY-99/1" },
+                                            area = parsedArea,
+                                            soil = formSoil,
+                                            irrigation = formIrrigation,
+                                            latitude = parsedLat,
+                                            longitude = parsedLon,
+                                            villageDistrict = formVillageDistrict
+                                        )
+                                    }
+                                    formPlotName = ""
+                                    formSurveyNo = ""
+                                    editingPlot = null
+                                    showNewPlotForm = false
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = BhoomiGreenPrimary),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1.4f)
+                                .testTag("confirm_add_plot_btn")
+                        ) {
+                            Text(
+                                text = if (isEditing) strings.updatePlotBtn else strings.savePlotBtn,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
         }
 
-        // Redesigned Plot Cards with Normalized Names, 2-Chip Metadata Row, and Aligned 2-Column Footer
+        // Empty State Card when 0 plots are registered
+        if (plots.isEmpty() && !showNewPlotForm) {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, Color(0xFFE2E8E2)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("empty_plots_card")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = BhoomiGreenSurface,
+                        modifier = Modifier.size(56.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Landscape,
+                                contentDescription = null,
+                                tint = BhoomiGreenPrimary,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = strings.emptyPlotsTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = BhoomiTextPrimary,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = strings.emptyPlotsSubtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = BhoomiTextSecondary,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Button(
+                        onClick = { openCreateForm() },
+                        colors = ButtonDefaults.buttonColors(containerColor = BhoomiGreenPrimary),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                            .testTag("add_first_plot_cta_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = strings.addFirstPlotBtn,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        // Registered Plot Cards with Compact "Active" Pill, Localized Soil & Irrigation, and Edit & Delete Actions
         plots.forEach { plot ->
             val isActive = plot.id == activePlotId
             val normalizedName = AgronomicContentLocalizer.normalizePlotName(plot.plotName)
             val formattedArea = AgronomicContentLocalizer.formatArea(plot.areaHectares, useAcres, lang)
             val localizedSoil = AgronomicContentLocalizer.localizeSoil(plot.soilType, lang)
+            val localizedIrrigation = AgronomicContentLocalizer.localizeIrrigation(plot.irrigationSource, lang)
             val localizedCrop = plot.activeCropName?.let {
                 "${AgronomicContentLocalizer.localizeCropName(it, lang)} (${plot.activeVarietyName ?: ""})"
             } ?: strings.fallowAwaitingSelection
@@ -551,6 +834,7 @@ fun PlotProfileScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { viewModel.setActivePlot(plot.id) }
+                    .testTag("plot_card_${plot.id}")
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -563,24 +847,30 @@ fun PlotProfileScreen(
                                 text = normalizedName,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = BhoomiTextPrimary
+                                color = BhoomiTextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "${strings.surveyPrefix}: ${plot.surveyNumber} • $formattedArea",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = BhoomiTextSecondary
+                                color = BhoomiTextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "GPS: ${String.format(Locale.US, "%.4f", plot.latitude)}° N, ${String.format(Locale.US, "%.4f", plot.longitude)}° E",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = BhoomiGreenPrimary,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         if (isActive) {
                             StatusBadge(
-                                text = strings.activePlotBadge,
+                                text = strings.activeBadgeShort,
                                 backgroundColor = BhoomiGreenPrimary,
                                 contentColor = Color.White
                             )
@@ -589,7 +879,7 @@ fun PlotProfileScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // 2-Chip Row: Soil Type + Irrigation Source
+                    // 2-Chip Row: Localized Soil Type + Localized Irrigation Source
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -636,7 +926,7 @@ fun PlotProfileScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = plot.irrigationSource,
+                                    text = localizedIrrigation,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = BhoomiTextPrimary,
                                     maxLines = 1,
@@ -650,7 +940,7 @@ fun PlotProfileScreen(
                     HorizontalDivider(color = Color(0xFFEDF2ED))
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Aligned 2-Column Footer (Active Crop | Current Status, each with weight(1f))
+                    // Aligned 2-Column Info Row (Active Crop | Current Stage)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -686,6 +976,74 @@ fun PlotProfileScreen(
                                 color = BhoomiGreenPrimary,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    HorizontalDivider(color = Color(0xFFEDF2ED))
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    // Footer Action Row: Edit Plot + Delete Plot
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FilledTonalButton(
+                            onClick = { openEditForm(plot) },
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = BhoomiGreenSurface,
+                                contentColor = BhoomiGreenPrimary
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(36.dp)
+                                .testTag("edit_plot_btn_${plot.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = strings.editPlotLabel,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = strings.editPlotLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = { deletingPlot = plot },
+                            border = BorderStroke(1.dp, BhoomiErrorRed.copy(alpha = 0.45f)),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(36.dp)
+                                .testTag("delete_plot_btn_${plot.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.DeleteOutline,
+                                contentDescription = strings.deletePlotLabel,
+                                tint = BhoomiErrorRed,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = strings.deletePlotLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BhoomiErrorRed,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }

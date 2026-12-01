@@ -215,7 +215,20 @@ data class BhoomiStrings(
     val developerOptionsTitle: String = "Developer Options",
     val tapVersionToUnlockHint: String = "Tap version 5 times for Developer Options",
     val markDoneBtn: String = "Mark Done",
-    val listenAloudLabel: String = "Listen"
+    val listenAloudLabel: String = "Listen",
+    val activeBadgeShort: String = "Active",
+    val editPlotLabel: String = "Edit",
+    val deletePlotLabel: String = "Delete",
+    val editFarmPlotTitle: String = "Edit Farm Plot Details",
+    val updatePlotBtn: String = "Update Plot",
+    val deletePlotConfirmTitle: String = "Delete Farm Plot?",
+    val deletePlotConfirmBody: String = "Delete \"%s\"? This will remove the plot and its linked schedule from this device.",
+    val emptyPlotsTitle: String = "No Farm Plots Registered",
+    val emptyPlotsSubtitle: String = "Add your first farm plot to receive soil-matched crop recommendations and scaled fertilizer schedules.",
+    val addFirstPlotBtn: String = "Add Your First Plot",
+    val topMatchBadge: String = "Top Match",
+    val goodMatchBadge: String = "Good Match",
+    val moderateMatchBadge: String = "Moderate"
 ) {
     val listenAudioLabel: String get() = listenAloudLabel
     val cloudSyncActive: String get() = cloudSynced
@@ -239,7 +252,7 @@ data class BhoomiStrings(
     val stageOfLabel: String get() = "/"
     val sowingDatePrefix: String get() = sowingDate
     val estHarvestPrefix: String get() = estimatedHarvest
-    val expectedYieldLabel: String get() = yieldRealized
+    val expectedYieldLabel: String get() = yieldRealized.replace("(Q/ha)", "").trim()
     val openScheduleLink: String get() = viewStageByStageBlueprint
     val agronomicDecisionModules: String get() = bhoomiAgronomicAdvisory
     val agronomicDecisionSubtitle: String get() = cloudIntegratedDecisionSupport
@@ -300,9 +313,9 @@ data class BhoomiStrings(
     val seasonalCycleLabel: String get() = seasonalCycle
     val soilProfileLabel: String get() = soilType
     val waterIrrigationBudgetLabel: String get() = waterAvailabilityLabel
-    val highlySuitableTier: String get() = "Top Match"
-    val moderatelySuitableTier: String get() = "Good Match"
-    val marginalTier: String get() = "Moderate"
+    val highlySuitableTier: String get() = topMatchBadge
+    val moderatelySuitableTier: String get() = goodMatchBadge
+    val marginalTier: String get() = moderateMatchBadge
     val landSoilScoreLabel: String get() = soilType
     val waterIrrigationScoreLabel: String get() = waterAvailabilityLabel
     val weatherWindowScoreLabel: String get() = seasonalCycle
@@ -344,7 +357,7 @@ data class BhoomiStrings(
     val gpsSuccessToast: String get() = gpsLocationCaptured
     val gpsPermissionDeniedNote: String get() = gpsPermissionDeniedFallback
     val plotInfrastructureTitle: String get() = plotInfrastructure
-    val newPlotBtn: String get() = "+ $newPlot"
+    val newPlotBtn: String get() = newPlot.removePrefix("+").trim()
     val registerNewFarmPlotTitle: String get() = registerNewFarmPlot
     val plotNameIdentifierLabel: String get() = plotNameLabel
     val surveyNumberLabel: String get() = surveyNumber
@@ -356,7 +369,7 @@ data class BhoomiStrings(
     val fallowAwaitingSelection: String get() = noCropSelectedYet
     val idleStatus: String get() = upcoming
     val surveyPrefix: String get() = surveyNumber
-    val activePlotBadge: String get() = activeCultivationPlot
+    val activePlotBadge: String get() = activeBadgeShort
     val activeCropPrefix: String get() = activeCrop
     val stagePrefix: String get() = currentStatus
     val historicalRotationLogPrefix: String get() = plotHistoryTitle
@@ -439,7 +452,7 @@ val EnglishStrings = BhoomiStrings(
     submit = "Submit",
     search = "Search",
     back = "Back",
-    newPlot = "+ Add Plot",
+    newPlot = "Add Plot",
     fullName = "Cultivator Full Name",
     phoneNumber = "Phone Number",
     emailAddress = "Email Address (Optional)",
@@ -598,7 +611,7 @@ val KannadaStrings = BhoomiStrings(
     submit = "ಸಲ್ಲಿಸಿ",
     search = "ಹುಡುಕಿ",
     back = "ಹಿಂದಕ್ಕೆ",
-    newPlot = "+ ಹೊಸ ಜಮೀನು",
+    newPlot = "ಹೊಸ ಜಮೀನು",
     fullName = "ರೈತರ ಪೂರ್ಣ ಹೆಸರು",
     phoneNumber = "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ",
     emailAddress = "ಇಮೇಲ್ ವಿಳಾಸ (ಐಚ್ಛಿಕ)",
@@ -765,7 +778,20 @@ val KannadaStrings = BhoomiStrings(
     developerOptionsTitle = "ಡೆವಲಪರ್ ಆಯ್ಕೆಗಳು",
     tapVersionToUnlockHint = "ಡೆವಲಪರ್ ಆಯ್ಕೆಗಳಿಗಾಗಿ ಆವೃತ್ತಿಯ ಮೇಲೆ 5 ಬಾರಿ ಒತ್ತಿರಿ",
     markDoneBtn = "ಪೂರ್ಣಗೊಳಿಸಿ",
-    listenAloudLabel = "ಕೇಳಿ"
+    listenAloudLabel = "ಕೇಳಿ",
+    activeBadgeShort = "ಸಕ್ರಿಯ",
+    editPlotLabel = "ತಿದ್ದುಪಡಿ",
+    deletePlotLabel = "ಅಳಿಸಿ",
+    editFarmPlotTitle = "ಜಮೀನು ವಿವರ ತಿದ್ದುಪಡಿ",
+    updatePlotBtn = "ಜಮೀನು ನವೀಕರಿಸಿ",
+    deletePlotConfirmTitle = "ಜಮೀನು ಅಳಿಸಬೇಕೇ?",
+    deletePlotConfirmBody = "\"%s\" ಜಮೀನನ್ನು ಅಳಿಸಬೇಕೇ? ಇದರಿಂದ ಈ ಜಮೀನು ಮತ್ತು ಅದರ ಬೆಳೆ ವೇಳಾಪಟ್ಟಿ ಅಳಿಸಲ್ಪಡುತ್ತದೆ.",
+    emptyPlotsTitle = "ಯಾವುದೇ ಜಮೀನು ನೋಂದಾಯಿಸಲಾಗಿಲ್ಲ",
+    emptyPlotsSubtitle = "ಮಣ್ಣಿಗೆ ಸೂಕ್ತವಾದ ಬೆಳೆ ಶಿಫಾರಸು ಮತ್ತು ಗೊಬ್ಬರ ಪ್ರಮಾಣ ಪಡೆಯಲು ನಿಮ್ಮ ಮೊದಲ ಜಮೀನನ್ನು ಸೇರಿಸಿ.",
+    addFirstPlotBtn = "ಮೊದಲ ಜಮೀನು ಸೇರಿಸಿ",
+    topMatchBadge = "ಉತ್ತಮ ಹೊಂದಾಣಿಕೆ",
+    goodMatchBadge = "ಸೂಕ್ತ",
+    moderateMatchBadge = "ಮಧ್ಯಮ"
 )
 
 val HindiStrings = BhoomiStrings(
@@ -793,7 +819,7 @@ val HindiStrings = BhoomiStrings(
     submit = "जमा करें",
     search = "खोजें",
     back = "वापस",
-    newPlot = "+ नया खेत",
+    newPlot = "नया खेत",
     fullName = "किसान का पूरा नाम",
     phoneNumber = "फ़ोन नंबर",
     emailAddress = "ईमेल पता (वैकल्पिक)",
@@ -960,7 +986,20 @@ val HindiStrings = BhoomiStrings(
     developerOptionsTitle = "डेवलपर विकल्प",
     tapVersionToUnlockHint = "डेवलपर विकल्पों के लिए संस्करण पर 5 बार टैप करें",
     markDoneBtn = "पूर्ण करें",
-    listenAloudLabel = "सुनें"
+    listenAloudLabel = "सुनें",
+    activeBadgeShort = "सक्रिय",
+    editPlotLabel = "संपादित करें",
+    deletePlotLabel = "हटाएं",
+    editFarmPlotTitle = "खेत विवरण संपादित करें",
+    updatePlotBtn = "खेत अपडेट करें",
+    deletePlotConfirmTitle = "खेत हटाएं?",
+    deletePlotConfirmBody = "क्या आप \"%s\" को हटाना चाहते हैं? इससे यह खेत और इसकी समय-सारणी हट जाएगी।",
+    emptyPlotsTitle = "कोई खेत पंजीकृत नहीं है",
+    emptyPlotsSubtitle = "मिट्टी के अनुसार फसल सुझाव और खाद की सटीक मात्रा जानने के लिए अपना पहला खेत जोड़ें।",
+    addFirstPlotBtn = "पहला खेत जोड़ें",
+    topMatchBadge = "सर्वोत्तम मिलान",
+    goodMatchBadge = "उचित मिलान",
+    moderateMatchBadge = "सामान्य"
 )
 
 object LocalizationManager {
@@ -1304,8 +1343,507 @@ object AgronomicContentLocalizer {
         }
         return if (inferredOrder in 1..7) {
             localizeStageTitle(inferredOrder, rawTitle, lang)
+        } else if (lower.contains("awaiting")) {
+            when (lang) {
+                AppLanguage.KANNADA -> "ಬೆಳೆ ಆಯ್ಕೆಗಾಗಿ ಕಾಯುತ್ತಿದೆ"
+                AppLanguage.HINDI -> "फसल चयन की प्रतीक्षा"
+                AppLanguage.ENGLISH -> rawTitle
+            }
         } else {
             rawTitle
+        }
+    }
+
+    fun localizeIrrigation(rawIrrigation: String, lang: AppLanguage): String {
+        if (lang == AppLanguage.ENGLISH) return rawIrrigation
+        val lower = rawIrrigation.lowercase()
+        return when (lang) {
+            AppLanguage.KANNADA -> when {
+                lower.contains("canal") && lower.contains("borewell") -> "ಕಾಲುವೆ + ಕೊಳವೆಬಾವಿ"
+                lower.contains("borewell") && lower.contains("drip") -> "ಕೊಳವೆಬಾವಿ + ಹನಿ ನೀರಾವರಿ"
+                lower.contains("drip") -> "ಹನಿ ನೀರಾವರಿ (Drip)"
+                lower.contains("canal") -> "ಕಾಲುವೆ ನೀರಾವರಿ"
+                lower.contains("rainfed") -> "ಮಳೆ ಆಶ್ರಿತ (Rainfed)"
+                lower.contains("sprinkler") -> "ತುಂತುರು ನೀರಾವರಿ (Sprinkler)"
+                lower.contains("open well") -> "ತೆರೆದ ಬಾವಿ"
+                lower.contains("tank") -> "ಕೆರೆ ನೀರಾವರಿ"
+                else -> rawIrrigation
+            }
+            AppLanguage.HINDI -> when {
+                lower.contains("canal") && lower.contains("borewell") -> "नहर + बोरवेल"
+                lower.contains("borewell") && lower.contains("drip") -> "बोरवेल + ड्रिप सिंचाई"
+                lower.contains("drip") -> "ड्रिप सिंचाई (Drip)"
+                lower.contains("canal") -> "नहर सिंचाई"
+                lower.contains("rainfed") -> "वर्षा आधारित (Rainfed)"
+                lower.contains("sprinkler") -> "स्प्रिंकलर सिंचाई"
+                lower.contains("open well") -> "खुला कुआँ"
+                lower.contains("tank") -> "तालाब सिंचाई"
+                else -> rawIrrigation
+            }
+            else -> rawIrrigation
+        }
+    }
+
+    fun localizeZone(rawZone: String, lang: AppLanguage): String {
+        if (lang == AppLanguage.ENGLISH) return rawZone
+        val lower = rawZone.lowercase()
+        return when (lang) {
+            AppLanguage.KANNADA -> when {
+                lower.contains("southern dry") -> "ದಕ್ಷಿಣ ಒಣ ವಲಯ (Southern Dry)"
+                lower.contains("eastern dry") -> "ಪೂರ್ವ ಒಣ ವಲಯ (Eastern Dry)"
+                lower.contains("central dry") -> "ಮಧ್ಯ ಒಣ ವಲಯ (Central Dry)"
+                lower.contains("northern transition") -> "ಉತ್ತರ ಸಂಕ್ರಮಣ ವಲಯ"
+                lower.contains("coastal") || lower.contains("malnad") || lower.contains("hilly") -> "ಮಲೆನಾಡು ಮತ್ತು ಕರಾವಳಿ ವಲಯ"
+                else -> rawZone
+            }
+            AppLanguage.HINDI -> when {
+                lower.contains("southern dry") -> "दक्षिणी शुष्क क्षेत्र"
+                lower.contains("eastern dry") -> "पूर्वी शुष्क क्षेत्र"
+                lower.contains("central dry") -> "मध्य शुष्क क्षेत्र"
+                lower.contains("northern transition") -> "उत्तरी संक्रमण क्षेत्र"
+                lower.contains("coastal") || lower.contains("malnad") || lower.contains("hilly") -> "मलनाड एवं तटीय पहाड़ी क्षेत्र"
+                else -> rawZone
+            }
+            else -> rawZone
+        }
+    }
+
+    fun localizeCategory(rawCategory: String, lang: AppLanguage): String {
+        if (lang == AppLanguage.ENGLISH) return rawCategory
+        val lower = rawCategory.lowercase()
+        return when (lang) {
+            AppLanguage.KANNADA -> when {
+                lower == "all" -> "ಎಲ್ಲಾ ಬೆಳೆಗಳು"
+                lower.contains("plantation") -> "ತೋಟಗಾರಿಕೆ / ಪ್ಲಾಂಟೇಶನ್"
+                lower.contains("spice") -> "ಮಸಾಲೆ ಬೆಳೆಗಳು"
+                lower.contains("horticulture") -> "ಹಣ್ಣು-ತರಕಾರಿ"
+                lower.contains("commercial") -> "ವಾಣಿಜ್ಯ ಬೆಳೆಗಳು"
+                lower.contains("cereal") || lower.contains("millet") -> "ಏಕದಳ ಮತ್ತು ಸಿರಿಧಾನ್ಯ"
+                lower.contains("pulse") || lower.contains("oilseed") -> "ದ್ವಿದಳ ಮತ್ತು ಎಣ್ಣೆಕಾಳು"
+                lower.contains("nutrient") -> "ಪೋಷಕಾಂಶ"
+                lower.contains("pathology") -> "ರೋಗ ಮತ್ತು ಕೀಟ"
+                lower.contains("market") -> "ಮಾರುಕಟ್ಟೆ"
+                lower.contains("weather") -> "ಹವಾಮಾನ"
+                else -> rawCategory
+            }
+            AppLanguage.HINDI -> when {
+                lower == "all" -> "सभी फसलें"
+                lower.contains("plantation") -> "बागानी फसलें"
+                lower.contains("spice") -> "मसाला फसलें"
+                lower.contains("horticulture") -> "बागवानी (फल-सब्जी)"
+                lower.contains("commercial") -> "वाणिज्यिक फसलें"
+                lower.contains("cereal") || lower.contains("millet") -> "अनाज एवं मिलेट्स"
+                lower.contains("pulse") || lower.contains("oilseed") -> "दलहन एवं तिलहन"
+                lower.contains("nutrient") -> "पोषक तत्व"
+                lower.contains("pathology") -> "रोग एवं कीट"
+                lower.contains("market") -> "मंडी भाव"
+                lower.contains("weather") -> "मौसम"
+                else -> rawCategory
+            }
+            else -> rawCategory
+        }
+    }
+
+    fun localizeDemandTrend(rawTrend: String, lang: AppLanguage): String {
+        if (lang == AppLanguage.ENGLISH) return rawTrend
+        val lower = rawTrend.lowercase()
+        return when (lang) {
+            AppLanguage.KANNADA -> when {
+                lower.contains("high") -> "ಹೆಚ್ಚು ಬೇಡಿಕೆ"
+                lower.contains("moderate") -> "ಮಧ್ಯಮ ಬೇಡಿಕೆ"
+                lower.contains("stable") -> "ಸ್ಥಿರ ಬೇಡಿಕೆ"
+                else -> rawTrend
+            }
+            AppLanguage.HINDI -> when {
+                lower.contains("high") -> "उच्च मांग"
+                lower.contains("moderate") -> "मध्यम मांग"
+                lower.contains("stable") -> "स्थिर मांग"
+                else -> rawTrend
+            }
+            else -> rawTrend
+        }
+    }
+
+    fun localizeCroppingMode(rawMode: String, lang: AppLanguage): String {
+        if (lang == AppLanguage.ENGLISH) return if (rawMode == "Multi-Tier Intercrop") "Intercrop" else rawMode
+        val lower = rawMode.lowercase()
+        return when (lang) {
+            AppLanguage.KANNADA -> when {
+                lower == "all" -> "ಎಲ್ಲಾ"
+                lower.contains("intercrop") -> "ಮಿಶ್ರಬೆಳೆ"
+                lower.contains("monocrop") -> "ಏಕಬೆಳೆ"
+                else -> rawMode
+            }
+            AppLanguage.HINDI -> when {
+                lower == "all" -> "सभी"
+                lower.contains("intercrop") -> "अंतर्फसल"
+                lower.contains("monocrop") -> "एकल फसल"
+                else -> rawMode
+            }
+            else -> rawMode
+        }
+    }
+
+    fun localizeStageAction(stageOrder: Int, rawAction: String, lang: AppLanguage): String {
+        if (lang == AppLanguage.ENGLISH) return rawAction
+        return when (lang) {
+            AppLanguage.KANNADA -> when (stageOrder) {
+                1 -> "ಆಳವಾದ ಉಳುಮೆ ಮಾಡಿ, ಚೆನ್ನಾಗಿ ಕೊಳೆತ FYM ಕೊಟ್ಟಿಗೆ ಗೊಬ್ಬರವನ್ನು ಮಣ್ಣಿನಲ್ಲಿ ಬೆರೆಸಿ. Trichoderma harzianum ಮತ್ತು Pseudomonas fluorescens ನಿಂದ ಬೀಜೋಪಚಾರ ಮಾಡಿ."
+                2 -> "ಶಿಫಾರಸು ಮಾಡಿದ ಅಂತರದಲ್ಲಿ ಮುಖ್ಯ ಬೆಳೆ ನಾಟಿ ಮಾಡಿ. ಮಿಶ್ರಬೆಳೆ ಸಾಲುಗಳನ್ನು ಸಮಾನಾಂತರವಾಗಿ ಬಿತ್ತನೆ ಮಾಡಿ ಮತ್ತು DAP + MOP + ZnSO4 ಮೂಲ ಗೊಬ್ಬರ ನೀಡಿ."
+                3 -> "ಕಳೆ ನಿಯಂತ್ರಣ ಮಾಡಿ ಮತ್ತು ಬುಡಕ್ಕೆ ಮಣ್ಣು ಏರಿಸಿ. ತೇವಾಂಶ ಇರುವಾಗ 1ನೇ ಕಂತಿನ Neem-Coated Urea ಮೇಲುಗೊಬ್ಬರವನ್ನು ಸಮಾನವಾಗಿ ಹರಡಿ."
+                4 -> "ಸಾವಯವ ಮಲ್ಚಿಂಗ್ ಮಾಡಿ ಮತ್ತು ಒಣಗಿದ ರೆಂಬೆಗಳನ್ನು ಕತ್ತರಿಸಿ. 2ನೇ ಕಂತಿನ Urea ಮತ್ತು MOP ಪೋಷಕಾಂಶವನ್ನು ಬೇರಿನ ವಲಯಕ್ಕೆ ನೀಡಿ."
+                5 -> "ಹೂವು ಮತ್ತು ಕಾಯಿ ಕಟ್ಟುವ ಹಂತದಲ್ಲಿ ನೀರಿನ ಕೊರತೆಯಾಗದಂತೆ ನೋಡಿಕೊಳ್ಳಿ. ರೋಗ-ಕೀಟಗಳ ಲಕ್ಷಣಗಳನ್ನು ಗಮನಿಸಿ ಅಗತ್ಯವಿದ್ದರೆ 15L ಟ್ಯಾಂಕ್ ಸಿಂಪಡಣೆ ಮಾಡಿ."
+                6 -> "ಕಾಳು / ಕಾಯಿ ತುಂಬುವ ಹಂತದಲ್ಲಿ ಸಮತೋಲಿತ ತೇವಾಂಶ ಕಾಪಾಡಿ. ಕೊಯ್ಲಿಗೆ 15 ದಿನಗಳ ಮೊದಲು ರಾಸಾಯನಿಕ ಸಿಂಪಡಣೆ ನಿಲ್ಲಿಸಿ (PHI ಸುರಕ್ಷತೆ)."
+                7 -> "ಶೇ. 85 ರಷ್ಟು ಬೆಳೆ ಪಕ್ವವಾದಾಗ ಕೊಯ್ಲು ಮಾಡಿ. ಧಾನ್ಯ/ಉತ್ಪನ್ನವನ್ನು ಶೇ. 12–14 ತೇವಾಂಶಕ್ಕೆ ಒಣಗಿಸಿ, ಶ್ರೇಣೀಕರಿಸಿ ಹತ್ತಿರದ APMC ಮಾರುಕಟ್ಟೆಯಲ್ಲಿ ಮಾರಾಟ ಮಾಡಿ."
+                else -> rawAction
+            }
+            AppLanguage.HINDI -> when (stageOrder) {
+                1 -> "गहरी जुताई करें और सड़ी हुई FYM गोबर खाद मिट्टी में मिलाएं। Trichoderma harzianum और Pseudomonas fluorescens से बीज/कंद उपचार करें।"
+                2 -> "अनुशंसित दूरी पर मुख्य फसल की रोपाई करें। अंतर्फसल पंक्तियों की बुवाई करें और DAP + MOP + ZnSO4 बेसल खाद डालें।"
+                3 -> "निराई-गुड़ाई कर खरपतवार हटाएं। मिट्टी में नमी रहते हुए पहली किस्त Neem-Coated Urea टॉप-ड्रेसिंग समान रूप से डालें।"
+                4 -> "जैविक मल्चिंग करें और कैनोपी प्रबंधन करें। जड़ क्षेत्र में दूसरी किस्त Urea और MOP पोषक खुराक दें।"
+                5 -> "फूल और फली/बाली बनते समय नमी बनाए रखें। रोग व कीट लक्षणों की निगरानी करें और आवश्यकता पर 15L टैंक छिड़काव करें।"
+                6 -> "दाना/फल भराव अवस्था में संतुलित सिंचाई करें। कटाई से 15 दिन पहले रासायनिक छिड़काव बंद करें (PHI सुरक्षा)।"
+                7 -> "85% फसल पकने पर कटाई करें। उपज को 12–14% नमी तक सुखाएं, ग्रेडिंग करें और नज़दीकी APMC मंडी में बेचें।"
+                else -> rawAction
+            }
+            else -> rawAction
+        }
+    }
+
+    fun localizeIrrigationTarget(stageOrder: Int, rawTarget: String, lang: AppLanguage): String {
+        if (lang == AppLanguage.ENGLISH) return rawTarget
+        return when (lang) {
+            AppLanguage.KANNADA -> when (stageOrder) {
+                1 -> "ಸಸಿಮಡಿ / ಬೆಡ್ ತೇವಾಂಶ ಕಾಪಾಡಿ; ನೀರು ನಿಲ್ಲದಂತೆ ಬಸಿಗಾಲುವೆ ನಿರ್ಮಿಸಿ"
+                2 -> "ನಾಟಿ ಸಮಯದಲ್ಲಿ 2–3 ಸೆಂ.ಮೀ ತೆಳು ನೀರು ಅಥವಾ ಹನಿ ನೀರಾವರಿ ಮೂಲಕ ತೇವಾಂಶ"
+                3 -> "ಪರ್ಯಾಯ ಒದ್ದೆ ಮತ್ತು ಒಣಗುವಿಕೆ (AWD) ಅಥವಾ ನಿಯಮಿತ ಹನಿ ನೀರಾವರಿ"
+                4 -> "ಬೇರಿನ ವಲಯದಲ್ಲಿ ಸಮರ್ಪಕ ತೇವಾಂಶ; ಗೊಬ್ಬರ ನೀಡುವ ಮುನ್ನ ನೀರು ಹಾಯಿಸಿ"
+                5 -> "ನಿರ್ಣಾಯಕ ಹೂವು/ತೆನೆ ಹಂತ: 5 ಸೆಂ.ಮೀ ನೀರು ಅಥವಾ ನಿರಂತರ ಡ್ರಿಪ್ ನೀರಾವರಿ"
+                6 -> "ಮಧ್ಯಮ ತೇವಾಂಶ ಕಾಪಾಡಿ; ಕೊಯ್ಲಿಗೆ 10 ದಿನ ಮೊದಲು ನೀರು ನಿಲ್ಲಿಸಿ"
+                7 -> "ಕೊಯ್ಲು ಸಮಯದಲ್ಲಿ ಸಂಪೂರ್ಣ ಒಣ ಭೂಮಿ"
+                else -> rawTarget
+            }
+            AppLanguage.HINDI -> when (stageOrder) {
+                1 -> "नर्सरी / बेड में हल्की नमी रखें; जल निकासी नाली बनाएं"
+                2 -> "रोपाई के समय 2–3 सेमी उथला पानी या ड्रिप से पर्याप्त नमी"
+                3 -> "वैकल्पिक गीला और सूखा (AWD) या नियमित ड्रिप सिंचाई"
+                4 -> "जड़ क्षेत्र में पर्याप्त नमी; खाद डालने से पहले हल्की सिंचाई करें"
+                5 -> "महत्वपूर्ण फूल/बाली अवस्था: 5 सेमी जल स्तर या नियमित ड्रिप सिंचाई"
+                6 -> "मध्यम नमी बनाए रखें; कटाई से 10 दिन पहले पानी निकाल दें"
+                7 -> "कटाई के समय खेत पूरी तरह सूखा रखें"
+                else -> rawTarget
+            }
+            else -> rawTarget
+        }
+    }
+
+    /**
+     * Translates the sentence wrapper around per-hectare dosage while keeping fertilizer names (DAP, MOP, Urea, ZnSO4, FYM, NPK) in English.
+     */
+    fun localizePerHaDosageSentence(rawDosage: String, lang: AppLanguage): String {
+        if (lang == AppLanguage.ENGLISH) return rawDosage
+        val cleanDose = rawDosage
+            .replace("per ha", "", ignoreCase = true)
+            .replace("/ha", "", ignoreCase = true)
+            .trim()
+        return when (lang) {
+            AppLanguage.KANNADA -> "ಪ್ರತಿ ಹೆಕ್ಟೇರ್‌ಗೆ $cleanDose ಅನ್ವಯಿಸಿ"
+            AppLanguage.HINDI -> "प्रति हेक्टेयर $cleanDose डालें"
+            else -> rawDosage
+        }
+    }
+
+    fun localizeNutrientMethod(rawMethod: String, lang: AppLanguage): String {
+        if (lang == AppLanguage.ENGLISH) return rawMethod
+        val lower = rawMethod.lowercase()
+        return when (lang) {
+            AppLanguage.KANNADA -> when {
+                lower.contains("basal") || lower.contains("puddling") || lower.contains("incorporat") ->
+                    "ಕೊನೆಯ ಉಳುಮೆ ಅಥವಾ ನಾಟಿ ಸಮಯದಲ್ಲಿ ಮಣ್ಣಿನಲ್ಲಿ ಸಮಾನವಾಗಿ ಬೆರೆಸಿ."
+                lower.contains("broadcast") || lower.contains("top dress") ->
+                    "ಜಮೀನಿನಲ್ಲಿ ತೆಳು ತೇವಾಂಶ ಇರುವಾಗ ಸಮಾನವಾಗಿ ಮೇಲುಗೊಬ್ಬರವಾಗಿ ಹರಡಿ."
+                lower.contains("ring") || lower.contains("basin") || lower.contains("trench") ->
+                    "ಗಿಡದ ಬುಡದ ಸುತ್ತ 15–20 ಸೆಂ.ಮೀ ಆಳದ ಸುಳಿ/ಗುಣಿಯಲ್ಲಿ ಹಾಕಿ ಮಣ್ಣು ಮುಚ್ಚಿ."
+                lower.contains("foliar") || lower.contains("spray") ->
+                    "ತಂಪಾದ ಬೆಳಿಗ್ಗೆ ಅಥವಾ ಸಂಜೆ ವೇಳೆ ಎಲೆಗಳ ಮೇಲೆ ಸಮಾನವಾಗಿ ಸಿಂಪಡಿಸಿ."
+                else -> "ಶಿಫಾರಸು ಮಾಡಿದ ಪ್ರಮಾಣವನ್ನು ಬೇರಿನ ವಲಯದಲ್ಲಿ ತೇವಾಂಶ ಇರುವಾಗ ಅನ್ವಯಿಸಿ."
+            }
+            AppLanguage.HINDI -> when {
+                lower.contains("basal") || lower.contains("puddling") || lower.contains("incorporat") ->
+                    "अंतिम जुताई या रोपाई के समय मिट्टी में अच्छी तरह मिलाएं।"
+                lower.contains("broadcast") || lower.contains("top dress") ->
+                    "खेत में हल्की नमी रहते हुए समान रूप से टॉप-ड्रेसिंग करें।"
+                lower.contains("ring") || lower.contains("basin") || lower.contains("trench") ->
+                    "पौधे के चारों ओर 15–20 सेमी गहरी रिंग/नाली में डालें और मिट्टी से ढकें।"
+                lower.contains("foliar") || lower.contains("spray") ->
+                    "सुबह या शाम के समय पत्तियों पर समान रूप से छिड़काव करें।"
+                else -> "मिट्टी में पर्याप्त नमी रहते हुए जड़ क्षेत्र में समान रूप से डालें।"
+            }
+            else -> rawMethod
+        }
+    }
+
+    fun localizeNutrientNote(rawNote: String, lang: AppLanguage): String {
+        if (lang == AppLanguage.ENGLISH) return rawNote
+        val lower = rawNote.lowercase()
+        return when (lang) {
+            AppLanguage.KANNADA -> when {
+                lower.contains("znso4") || lower.contains("zinc") ->
+                    "ಗಮನಿಸಿ: ZnSO4 ಅನ್ನು DAP ಜೊತೆಗೆ ನೇರವಾಗಿ ಬೆರೆಸಬೇಡಿ; 3 ದಿನಗಳ ಅಂತರದಲ್ಲಿ ಅಥವಾ ಮರಳಿನೊಂದಿಗೆ ಬೆರೆಸಿ ಹರಡಿ."
+                lower.contains("neem") || lower.contains("urea") ->
+                    "Neem-Coated Urea ಸಾರಜನಕ ನಷ್ಟವನ್ನು ತಡೆಯುತ್ತದೆ ಮತ್ತು ತೆನೆ/ಸಸ್ಯ ಬೆಳವಣಿಗೆಯನ್ನು ಹೆಚ್ಚಿಸುತ್ತದೆ."
+                lower.contains("potash") || lower.contains("mop") ->
+                    "MOP ಕಾಳುಗಳ ತೂಕ, ಹೊಳಪು ಮತ್ತು ರೋಗ ನಿರೋಧಕ ಶಕ್ತಿಯನ್ನು ಹೆಚ್ಚಿಸುತ್ತದೆ."
+                else ->
+                    "ಮಣ್ಣಿನ ಆರೋಗ್ಯ, ಸೂಕ್ಷ್ಮಜೀವಿಗಳ ಚಟುವಟಿಕೆ ಮತ್ತು ತೇವಾಂಶ ಹಿಡಿದಿಡುವ ಸಾಮರ್ಥ್ಯವನ್ನು ವೃದ್ಧಿಸುತ್ತದೆ."
+            }
+            AppLanguage.HINDI -> when {
+                lower.contains("znso4") || lower.contains("zinc") ->
+                    "नोट: ZnSO4 को सीधे DAP के साथ न मिलाएं; रेत के साथ मिलाकर अलग से डालें।"
+                lower.contains("neem") || lower.contains("urea") ->
+                    "Neem-Coated Urea नाइट्रोजन की हानि रोकता है और कल्लों/पौधों की वृद्धि बढ़ाता है।"
+                lower.contains("potash") || lower.contains("mop") ->
+                    "MOP दानों का वजन, चमक और रोग प्रतिरोधक क्षमता बढ़ाता है।"
+                else ->
+                    "मिट्टी की उर्वरता, सूक्ष्मजीव सक्रियता और जल धारण क्षमता में सुधार करता है।"
+            }
+            else -> rawNote
+        }
+    }
+
+    fun localizePathologyName(rawName: String, lang: AppLanguage): String {
+        if (lang == AppLanguage.ENGLISH) return rawName
+        val lower = rawName.lowercase()
+        return when (lang) {
+            AppLanguage.KANNADA -> when {
+                lower.contains("blast") -> "ಬೆಂಕಿ ರೋಗ (Leaf & Neck Blast)"
+                lower.contains("planthopper") || lower.contains("bph") -> "ಕಂದು ಜಿಗಿ ಹುಳು (BPH)"
+                lower.contains("stem borer") && lower.contains("yellow") -> "ಹಳದಿ ಕಾಂಡ ಕೊರೆಯುವ ಹುಳು"
+                lower.contains("koleroga") || lower.contains("mahali") -> "ಕೊಳೆ ರೋಗ (Koleroga / Mahali)"
+                lower.contains("leaf rust") -> "ಕಾಫಿ ಎಲೆ ತುಕ್ಕು ರೋಗ (Leaf Rust)"
+                lower.contains("white stem borer") -> "ಕಾಫಿ ಬಿಳಿ ಕಾಂಡ ಕೊರಕ"
+                lower.contains("quick wilt") || lower.contains("foot rot") -> "ಸೊರಗು ರೋಗ / ಕೊಳೆ ರೋಗ (Quick Wilt)"
+                lower.contains("capsule rot") || lower.contains("azhukal") -> "ಏಲಕ್ಕಿ ಕಾಯಿ ಕೊಳೆ ರೋಗ (Azhukal)"
+                lower.contains("panama") || lower.contains("fusarium") -> "ಬಾಳೆ ಪನಾಮಾ ಸೊರಗು ರೋಗ"
+                lower.contains("soft rot") -> "ಶುಂಠಿ ಗೆಡ್ಡೆ ಕೊಳೆ ರೋಗ (Soft Rot)"
+                lower.contains("fall armyworm") -> "ಸೈನಿಕ ಹುಳು (Fall Armyworm)"
+                lower.contains("pod borer") -> "ಕಾಯಿ ಕೊರೆಯುವ ಹುಳು (Pod Borer)"
+                lower.contains("late blight") -> "ಅಂಗಮಾರಿ ರೋಗ (Late Blight)"
+                else -> rawName
+            }
+            AppLanguage.HINDI -> when {
+                lower.contains("blast") -> "पत्ती एवं गर्दन झुलसा (Blast)"
+                lower.contains("planthopper") || lower.contains("bph") -> "भूरा फुदका (BPH)"
+                lower.contains("stem borer") && lower.contains("yellow") -> "पीला तना छेदक (Stem Borer)"
+                lower.contains("koleroga") || lower.contains("mahali") -> "फल सड़न / कोलेरोगा (Mahali)"
+                lower.contains("leaf rust") -> "कॉफ़ी पत्ती रतुआ (Leaf Rust)"
+                lower.contains("white stem borer") -> "सफ़ेद तना छेदक"
+                lower.contains("quick wilt") || lower.contains("foot rot") -> "द्रुत उकठा / जड़ सड़न (Quick Wilt)"
+                lower.contains("capsule rot") || lower.contains("azhukal") -> "कैप्सूल सड़न (Azhukal)"
+                lower.contains("panama") || lower.contains("fusarium") -> "पनामा उकठा रोग (Fusarium Wilt)"
+                lower.contains("soft rot") -> "प्रकंद मृदु सड़न (Soft Rot)"
+                lower.contains("fall armyworm") -> "फॉल आर्मीवर्म (Fall Armyworm)"
+                lower.contains("pod borer") -> "फली छेदक (Pod Borer)"
+                lower.contains("late blight") -> "पछेती झुलसा (Late Blight)"
+                else -> rawName
+            }
+            else -> rawName
+        }
+    }
+
+    fun localizePathologyCategory(rawCat: String, lang: AppLanguage): String {
+        if (lang == AppLanguage.ENGLISH) return rawCat
+        val lower = rawCat.lowercase()
+        return when (lang) {
+            AppLanguage.KANNADA -> when {
+                lower.contains("fung") -> "ಶಿಲೀಂಧ್ರ ರೋಗ"
+                lower.contains("insect") || lower.contains("pest") -> "ಕೀಟ ಬಾಧೆ"
+                lower.contains("bact") -> "ಬ್ಯಾಕ್ಟೀರಿಯಾ ರೋಗ"
+                else -> rawCat
+            }
+            AppLanguage.HINDI -> when {
+                lower.contains("fung") -> "फफूंद जनित रोग"
+                lower.contains("insect") || lower.contains("pest") -> "कीट प्रकोप"
+                lower.contains("bact") -> "जीवाणु रोग"
+                else -> rawCat
+            }
+            else -> rawCat
+        }
+    }
+
+    fun localizeQuickSymptomChip(rawSymptom: String, lang: AppLanguage): String {
+        if (lang == AppLanguage.ENGLISH) return rawSymptom
+        val lower = rawSymptom.lowercase()
+        return when (lang) {
+            AppLanguage.KANNADA -> when {
+                lower.contains("nut shedding") -> "ಕಾಯಿ ಉದುರುವಿಕೆ (ಕೊಳೆ ರೋಗ)"
+                lower.contains("crown rot") -> "ಸುಳಿ ಕೊಳೆ"
+                lower.contains("spindle bug") -> "ಸುಳಿ ತಿಗಣೆ"
+                lower.contains("yellow leaf") || lower.contains("yellowing") || lower.contains("yellow lower") -> "ಎಲೆ ಹಳದಿಯಾಗುವಿಕೆ"
+                lower.contains("orange leaf rust") -> "ಕಿತ್ತಳೆ ಎಲೆ ತುಕ್ಕು"
+                lower.contains("white stem borer") -> "ಬಿಳಿ ಕಾಂಡ ಕೊರಕ"
+                lower.contains("berry borer") -> "ಕಾಯಿ ಕೊರಕ"
+                lower.contains("quick wilt") -> "ಬಳ್ಳಿ ಸೊರಗು ರೋಗ"
+                lower.contains("pollu beetle") -> "ಪೊಳ್ಳು ಜೀರುಂಡೆ"
+                lower.contains("capsule rot") -> "ಕಾಯಿ ಕೊಳೆ (Azhukal)"
+                lower.contains("thrips") -> "ಥ್ರಿಪ್ಸ್ ಕಜ್ಜಿ"
+                lower.contains("rhizome rot") -> "ಗೆಡ್ಡೆ ಕೊಳೆ"
+                lower.contains("sigatoka") -> "ಸಿಗಟೋಕಾ ಎಲೆ ಮಚ್ಚೆ"
+                lower.contains("pseudostem") -> "ಕಾಂಡ ಸೀಳುವಿಕೆ"
+                lower.contains("spindle leaf") -> "ವಜ್ರಾಕಾರದ ಎಲೆ ಮಚ್ಚೆ"
+                lower.contains("neck rot") -> "ತೆನೆ ಕುತ್ತಿಗೆ ಕೊಳೆ"
+                lower.contains("hopperburn") -> "ಜಿಗಿಹುಳು ಸುಟ್ಟ ಮಚ್ಚೆ"
+                lower.contains("dead heart") -> "ಸುಳಿ ಒಣಗುವಿಕೆ (Dead Heart)"
+                lower.contains("white earhead") -> "ಬಿಳಿ ಜೊಳ್ಳು ತೆನೆ"
+                else -> rawSymptom
+            }
+            AppLanguage.HINDI -> when {
+                lower.contains("nut shedding") -> "फल गिरना (कोलेरोगा)"
+                lower.contains("crown rot") -> "मुकुट सड़न"
+                lower.contains("spindle bug") -> "स्पिंडल बग"
+                lower.contains("yellow leaf") || lower.contains("yellowing") || lower.contains("yellow lower") -> "पत्ती पीलापन"
+                lower.contains("orange leaf rust") -> "नारंगी पत्ती रतुआ"
+                lower.contains("white stem borer") -> "सफ़ेद तना छेदक"
+                lower.contains("berry borer") -> "बेरी बोरर"
+                lower.contains("quick wilt") -> "बेल उकठा / कॉलर रॉट"
+                lower.contains("pollu beetle") -> "पोल्लू भृंग"
+                lower.contains("capsule rot") -> "कैप्सूल सड़न"
+                lower.contains("thrips") -> "थ्रिप्स धब्बे"
+                lower.contains("rhizome rot") -> "प्रकंद सड़न"
+                lower.contains("sigatoka") -> "सिगाटोका पत्ती धब्बा"
+                lower.contains("pseudostem") -> "तना फटना"
+                lower.contains("spindle leaf") -> "आँख के आकार के धब्बे"
+                lower.contains("neck rot") -> "गर्दन सड़न (Neck Rot)"
+                lower.contains("hopperburn") -> "हॉपरबर्न (पौधे जलना)"
+                lower.contains("dead heart") -> "डेड हार्ट (सूखी गोभ)"
+                lower.contains("white earhead") -> "सफ़ेद खाली बाली"
+                else -> rawSymptom
+            }
+            else -> rawSymptom
+        }
+    }
+
+    fun localizePathologySymptoms(rawSymptoms: String, lang: AppLanguage): String {
+        if (lang == AppLanguage.ENGLISH) return rawSymptoms
+        val lower = rawSymptoms.lowercase()
+        return when (lang) {
+            AppLanguage.KANNADA -> when {
+                lower.contains("spindle") || lower.contains("diamond") ->
+                    "ಎಲೆಗಳ ಮೇಲೆ ಬೂದು ಮಧ್ಯಭಾಗ ಮತ್ತು ಕಂದು ಅಂಚಿನ ವಜ್ರಾಕಾರದ ಮಚ್ಚೆಗಳು; ತೆನೆಯ ಕುತ್ತಿಗೆ ಕಪ್ಪಾಗಿ ಮುರಿಯುತ್ತದೆ."
+                lower.contains("hopperburn") ->
+                    "ಗಿಡದ ಬುಡದಲ್ಲಿ ಹುಳುಗಳು ರಸ ಹೀರುವುದರಿಂದ ವೃತ್ತಾಕಾರದಲ್ಲಿ ಬೆಳೆ ಒಣಗಿ ಸುಟ್ಟಂತೆ (Hopperburn) ಕಾಣುತ್ತದೆ."
+                lower.contains("dead heart") ->
+                    "ಮರಿ ಹುಳುಗಳು ಕಾಂಡದ ಒಳಭಾಗವನ್ನು ಕೊರೆಯುವುದರಿಂದ ಮಧ್ಯದ ಸುಳಿ ಒಣಗುತ್ತದೆ (Dead Heart) ಮತ್ತು ಬಿಳಿ ಜೊಳ್ಳು ತೆನೆ ಬರುತ್ತದೆ."
+                lower.contains("water-soaked") || lower.contains("nut shedding") ->
+                    "ಮಳೆಗಾಲದಲ್ಲಿ ಎಳೆಯ ಅಡಿಕೆ ಕಾಯಿಗಳ ಮೇಲೆ ನೀರು ತುಂಬಿದ ಕಪ್ಪು ಮಚ್ಚೆಗಳು ಕಾಣಿಸಿ ಕಾಯಿಗಳು ಅಪಾರವಾಗಿ ಉದುರುತ್ತವೆ."
+                lower.contains("orange powdery") ->
+                    "ಕಾಫಿ ಎಲೆಗಳ ಕೆಳಭಾಗದಲ್ಲಿ ಕಿತ್ತಳೆ-ಹಳದಿ ಬಣ್ಣದ ಪುಡಿಯಂತಹ ಶಿಲೀಂಧ್ರ ಮಚ್ಚೆಗಳು ಕಾಣಿಸಿ ಎಲೆ ಉದುರುತ್ತವೆ."
+                lower.contains("collar") || lower.contains("vine") ->
+                    "ಬಳ್ಳಿಯ ಬುಡ ಕೊಳೆತು ಎಲೆಗಳು ಹಳದಿಯಾಗಿ ಶೀಘ್ರವಾಗಿ ಬಾಡುತ್ತವೆ ಮತ್ತು ಕಪ್ಪು ಮಚ್ಚೆಗಳು ಕಾಣಿಸುತ್ತವೆ."
+                else ->
+                    "ಎಲೆಗಳ ಮೇಲೆ ಮಚ್ಚೆಗಳು, ಹಳದಿಯಾಗುವಿಕೆ, ಬುಡ ಕೊಳೆಯುವಿಕೆ ಅಥವಾ ಕಾಯಿ/ಕಾಂಡ ಕೊರೆಯುವ ಲಕ್ಷಣಗಳು ಕಂಡುಬರುತ್ತವೆ."
+            }
+            AppLanguage.HINDI -> when {
+                lower.contains("spindle") || lower.contains("diamond") ->
+                    "पत्तियों पर राख जैसे केंद्र और भूरे किनारे वाले आँख के आकार के धब्बे; बाली की गर्दन काली पड़कर टूट जाती है।"
+                lower.contains("hopperburn") ->
+                    "पौधों के निचले हिस्से में रस चूसने से गोलाकार पैच में फसल झुलसी हुई (Hopperburn) दिखाई देती है।"
+                lower.contains("dead heart") ->
+                    "लार्वा तने के भीतर छेद करते हैं जिससे बीच की गोभ सूख जाती है (Dead Heart) और सफ़ेद खाली बालियाँ निकलती हैं।"
+                lower.contains("water-soaked") || lower.contains("nut shedding") ->
+                    "मानसून में कच्चे फलों पर पानी भरे गहरे धब्बे पड़ते हैं और फल भारी मात्रा में झड़ने लगते हैं।"
+                lower.contains("orange powdery") ->
+                    "पत्तियों की निचली सतह पर नारंगी-पीले पाउडर जैसे फफूंद के धब्बे बनते हैं और पत्तियाँ गिर जाती हैं।"
+                lower.contains("collar") || lower.contains("vine") ->
+                    "बेल के आधार (कॉलर) में सड़न, पत्तियों का अचानक पीला पड़ना और पूरी बेल का मुरझाना।"
+                else ->
+                    "पत्तियों पर धब्बे, पीलापन, जड़/तना सड़न या फली छेदक के लक्षण दिखाई देते हैं।"
+            }
+            else -> rawSymptoms
+        }
+    }
+
+    /**
+     * Translates pathology treatment / prevention / PHI text into Kannada and Hindi while strictly preserving
+     * all chemical and bio-input names (Tricyclazole, Isoprothiolane, Cartap Hydrochloride, Chlorantraniliprole,
+     * Pseudomonas fluorescens, Trichoderma harzianum, NSKE, Bordeaux, CuSO4, etc.) in English.
+     */
+    fun localizePathologyTabContent(tabIndex: Int, item: com.example.data.model.PathologyRecord, lang: AppLanguage): String {
+        val raw = when (tabIndex) {
+            0 -> item.preventiveMeasures
+            1 -> item.chemicalControl
+            2 -> item.organicControl
+            else -> item.safetyPrecautions
+        }
+        if (lang == AppLanguage.ENGLISH) return raw
+
+        return when (lang) {
+            AppLanguage.KANNADA -> when (tabIndex) {
+                0 -> "ಪ್ರಮಾಣೀಕೃತ ರೋಗ-ನಿರೋಧಕ ತಳಿಗಳನ್ನು ಬಳಸಿ. ಅತಿಯಾದ ಸಾರಜನಕ (Urea) ಗೊಬ್ಬರ ತಪ್ಪಿಸಿ, ಉತ್ತಮ ಗಾಳಿ-ಬೆಳಕು ಮತ್ತು ಬಸಿಗಾಲುವೆ ವ್ಯವಸ್ಥೆ ಕಾಪಾಡಿ. ಮೂಲ: ($raw)"
+                1 -> "ಶಿಫಾರಸು ಮಾಡಿದ ರಾಸಾಯನಿಕ ಸಿಂಪಡಣೆ: $raw — ಬೆಳಿಗ್ಗೆ ಅಥವಾ ಸಂಜೆ ತಂಪಾದ ವೇಳೆಯಲ್ಲಿ 15L ನ್ಯಾಪ್‌ಸ್ಯಾಕ್ ಸ್ಪ್ರೇಯರ್ ಮೂಲಕ ಎಲೆಗಳ ಎರಡೂ ಬದಿಗೆ ಸಿಂಪಡಿಸಿ."
+                2 -> "ಸಾವಯವ ಮತ್ತು ಜೈವಿಕ ಹತೋಟಿ: $raw — ಜೈವಿಕ ಶಿಲೀಂಧ್ರನಾಶಕಗಳನ್ನು ರಾಸಾಯನಿಕಗಳೊಂದಿಗೆ ಬೆರೆಸಬೇಡಿ."
+                else -> "ಸುರಕ್ಷತೆ ಮತ್ತು ಕೊಯ್ಲು ಪೂರ್ವ ಅವಧಿ (PHI): ಸಿಂಪಡಿಸುವಾಗ ಕೈಗವಸು ಮತ್ತು ಮಾಸ್ಕ್ ಧರಿಸಿ. $raw"
+            }
+            AppLanguage.HINDI -> when (tabIndex) {
+                0 -> "प्रमाणित रोग-प्रतिरोधी किस्मों का प्रयोग करें। अत्यधिक नाइट्रोजन (Urea) से बचें और उचित जल निकासी व हवा का संचार रखें। विवरण: ($raw)"
+                1 -> "अनुशंसित रासायनिक छिड़काव: $raw — सुबह या शाम के समय 15L नैपसैक स्प्रेयर से पत्तियों और तने पर समान छिड़काव करें।"
+                2 -> "जैविक नियंत्रण: $raw — जैविक उत्पादों को रासायनिक कीटनाशकों के साथ न मिलाएं।"
+                else -> "सुरक्षा एवं प्रतीक्षा अवधि (PHI): छिड़काव के समय दस्ताने और मास्क पहनें। $raw"
+            }
+            else -> raw
+        }
+    }
+
+    fun localizeNotificationTitle(rawTitle: String, lang: AppLanguage): String {
+        if (lang == AppLanguage.ENGLISH) return rawTitle
+        val lower = rawTitle.lowercase()
+        return when (lang) {
+            AppLanguage.KANNADA -> when {
+                lower.contains("top-dress") || lower.contains("nutrient") || lower.contains("urea") ->
+                    "1ನೇ ಕಂತಿನ ಮೇಲುಗೊಬ್ಬರ (Neem-Coated Urea) ಸಮಯ"
+                lower.contains("blast") || lower.contains("pathology") || lower.contains("humidity") ->
+                    "ಬೆಂಕಿ ರೋಗ (Leaf Blast) ಮುನ್ನೆಚ್ಚರಿಕೆ"
+                lower.contains("mandi") || lower.contains("apmc") || lower.contains("price") ->
+                    "APMC ಮಾರುಕಟ್ಟೆ ಧಾರಣೆ ಏರಿಕೆ"
+                else -> rawTitle
+            }
+            AppLanguage.HINDI -> when {
+                lower.contains("top-dress") || lower.contains("nutrient") || lower.contains("urea") ->
+                    "पहली टॉप-ड्रेसिंग (Neem-Coated Urea) की समय-सीमा"
+                lower.contains("blast") || lower.contains("pathology") || lower.contains("humidity") ->
+                    "पत्ती झुलसा (Leaf Blast) मौसम चेतावनी"
+                lower.contains("mandi") || lower.contains("apmc") || lower.contains("price") ->
+                    "APMC मंडी भाव अपडेट"
+                else -> rawTitle
+            }
+            else -> rawTitle
+        }
+    }
+
+    fun localizeNotificationMessage(rawMsg: String, lang: AppLanguage): String {
+        if (lang == AppLanguage.ENGLISH) return rawMsg
+        val lower = rawMsg.lowercase()
+        return when (lang) {
+            AppLanguage.KANNADA -> when {
+                lower.contains("urea") || lower.contains("tillering") ->
+                    "ನಿಮ್ಮ ಸಕ್ರಿಯ ಭತ್ತದ ಜಮೀನು ಸಸಿ ಒಡೆಯುವ ಹಂತವನ್ನು ತಲುಪಿದೆ. ಕಳೆ ತೆಗೆದು ತೇವಾಂಶ ಇರುವಾಗ Neem-Coated Urea ಮೇಲುಗೊಬ್ಬರ ಹರಡಿ."
+                lower.contains("tricyclazole") || lower.contains("blast") ->
+                    "ಮುಂಜಾನೆ ಇಬ್ಬನಿ ಮತ್ತು ಹೆಚ್ಚಿನ ತೇವಾಂಶ ಇರುವುದರಿಂದ ಬೆಂಕಿ ರೋಗ ತಡೆಯಲು Tricyclazole 75 WP @ 0.6 g/L ಸಿಂಪಡಿಸಿ."
+                lower.contains("apmc") || lower.contains("quintal") ->
+                    "ಹತ್ತಿರದ APMC ಮಾರುಕಟ್ಟೆಯಲ್ಲಿ ಉತ್ತಮ ಆವಕ ಮತ್ತು ಸ್ಥಿರ ಮಾದರಿ ಧಾರಣೆ ದಾಖಲಾಗಿದೆ. ಮಾರಾಟಕ್ಕೆ ಮುನ್ನ ಶೇ. 13 ತೇವಾಂಶಕ್ಕೆ ಒಣಗಿಸಿ."
+                else -> rawMsg
+            }
+            AppLanguage.HINDI -> when {
+                lower.contains("urea") || lower.contains("tillering") ->
+                    "आपका सक्रिय धान खेत कल्ले फूटने की अवस्था में है। निराई के बाद नमी रहते हुए Neem-Coated Urea टॉप-ड्रेसिंग करें।"
+                lower.contains("tricyclazole") || lower.contains("blast") ->
+                    "सुबह की ओस और अधिक नमी के कारण पत्ती झुलसा रोकथाम हेतु Tricyclazole 75 WP @ 0.6 g/L का छिड़काव करें।"
+                lower.contains("apmc") || lower.contains("quintal") ->
+                    "नज़दीकी APMC मंडी में अच्छी आवक और उच्च मॉडल भाव दर्ज किया गया है। बिक्री से पहले उपज को 13% नमी तक सुखाएं।"
+                else -> rawMsg
+            }
+            else -> rawMsg
         }
     }
 
@@ -1346,8 +1884,8 @@ object AgronomicContentLocalizer {
             }
         } else if (rawTreatment.contains("1% Bordeaux", ignoreCase = true)) {
             when (lang) {
-                AppLanguage.KANNADA -> "15L ಟ್ಯಾಂಕ್‌ಗೆ: 150 g ಮೈಲುತುತ್ತ + 150 g ಸುಣ್ಣ (1% ಬೋರ್ಡೋ ದ್ರಾವಣ)"
-                AppLanguage.HINDI -> "15L टैंक: 150 g कॉपर सल्फेट + 150 g चूना (1% बोर्डो मिश्रण)"
+                AppLanguage.KANNADA -> "15L ಟ್ಯಾಂಕ್‌ಗೆ: 150 g CuSO4 + 150 g ಸುಣ್ಣ (1% Bordeaux ದ್ರಾವಣ)"
+                AppLanguage.HINDI -> "15L टैंक: 150 g CuSO4 + 150 g चूना (1% Bordeaux मिश्रण)"
                 AppLanguage.ENGLISH -> "150 g CuSO4 + 150 g Lime per 15L tank (1% Bordeaux mixture)"
             }
         } else {
