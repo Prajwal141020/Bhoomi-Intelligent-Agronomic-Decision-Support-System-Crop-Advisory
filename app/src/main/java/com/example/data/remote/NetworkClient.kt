@@ -9,8 +9,8 @@ import retrofit2.converter.moshi.MoshiConverterFactory
 import java.util.concurrent.TimeUnit
 
 object NetworkClient {
-    // Default local loopback/host bridge for Android emulator testing
-    private const val DEFAULT_BASE_URL = "http://10.0.2.2:5000/"
+    // Default Render cloud backend URL for Bhoomi API
+    private const val DEFAULT_BASE_URL = "https://bhoomi-backend-1qt3.onrender.com/"
 
     private var currentBaseUrl = DEFAULT_BASE_URL
     private var cachedService: BhoomiApiService? = null
